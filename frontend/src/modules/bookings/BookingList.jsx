@@ -69,6 +69,12 @@ export default function BookingList() {
   const [bulkConfirm,   setBulkConfirm]   = useState(false); // Sprint 047 — Delete Selected
   const [manualSelected,    setManualSelected]    = useState([]); // Sprint 047
   const [manualBulkConfirm, setManualBulkConfirm] = useState(false); // Sprint 047
+  // Layer 1 (Estimated tab) paging and filters. Declared here because the reset block below calls setManualPage during render.
+  const [manualPage,     setManualPage]     = useState(1);
+  const [manualSearch,   setManualSearch]   = useState('');
+  const [manualStatus,   setManualStatus]   = useState('');
+  const [manualAgentId,  setManualAgentId]  = useState('');
+  const [manualKind,     setManualKind]     = useState(''); // '' | Estimate | Allocation
 
   // Post-audit fix (system-audit-2026-8-3.md §3.4) — `selected` was shared
   // across the detail/discharged/remaining tabs (same table/state, scoped
@@ -99,12 +105,6 @@ export default function BookingList() {
   });
 
   // Layer 1 — Manual Bookings
-  const [manualPage,     setManualPage]     = useState(1);
-  const [manualSearch,   setManualSearch]   = useState('');
-  const [manualStatus,   setManualStatus]   = useState('');
-  const [manualAgentId,  setManualAgentId]  = useState('');
-  const [manualKind,     setManualKind]     = useState(''); // '' | Estimate | Allocation
-
   const { data: manualData, isLoading: manualLoading } = useQuery({
     queryKey: ['manual-bookings', manualPage, manualSearch, manualStatus, roundId, voyageFilter, manualAgentId, partnerId, manualKind],
     queryFn:  () => bookingsService.listManual({ page: manualPage, limit: 20, search: manualSearch, status: manualStatus, roundId, voyageId: voyageFilter, agentId: manualAgentId, partnerId, kind: manualKind }).then(r => r.data),
