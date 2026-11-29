@@ -8,6 +8,7 @@ const { nextNumber }         = require('../../utils/autoNumber');
 const { resolveTEU }         = require('../../utils/teuResolver');
 const { escapeRegex }        = require('../../utils/escapeRegex');
 const { portFilter }         = require('./bookingSummary.logic');
+const { lifecycleCondition } = require('../../utils/lifecycle.query');
 const { withKind, kindFilter, kindForCreate } = require('./kind.logic');
 const { invalidateRoundCache, computeRoutePreview } = require('../capacity/capacity.service');
 const { capacityEnforcement } = require('../../config/env');
@@ -103,7 +104,7 @@ const fetchSizeMap = async (containerTypeIds) => {
 const list = async ({
   page = DEFAULT_PAGE, limit = DEFAULT_LIMIT,
   search = '', voyageId = '', agentId = '', roundId = '', partnerId = '', status = '',
-  portLegKey = '', portId = '', kind = '',
+  portLegKey = '', portId = '', kind = '', lifecycle = '',
 } = {}, scope = null) => {
   const query = {};
   if (roundId) query.voyageId = { $in: await Voyage.find({ roundId }).distinct('_id') };
@@ -126,6 +127,8 @@ const list = async ({
   // kind filter: Estimate = kind != Allocation, so old documents without a kind are estimates
   const kindQ = kindFilter(kind);
   if (kindQ) query.$and = [...(query.$and || []), kindQ];
+  const side = await lifecycleCondition('bookings', lifecycle);
+  if (side) query.$and = [...(query.$and || []), side];
 
   const skip = (Number(page) - 1) * Number(limit);
   const [data, total] = await Promise.all([

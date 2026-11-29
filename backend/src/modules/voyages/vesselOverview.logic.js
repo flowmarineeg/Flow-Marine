@@ -4,10 +4,10 @@
 // and the per-round blocks are assembled from the capacity engine rows. Numbers are never computed here from bookings:
 // they come from computeRoundCapacity (rule: voyage totals = capacity engine + bookingSummary, never a fourth source).
 // Decisions D1-D3 of sprints/vessel-first-navigation-2026-11-23-sprint.md.
+// The history side (sprint operations-history-split-2026-11-25) uses the same blocks, see historyBlock below.
 
-// D1: a round is open while it can still change (Planned, Active); a voyage while it is not Completed or Cancelled.
-const OPEN_ROUND_STATUSES = Object.freeze(['Planned', 'Active']);
-const OPEN_VOYAGE_STATUSES = Object.freeze(['Scheduled', 'Departed', 'In Transit', 'Arrived']);
+// D1: the open statuses. The full current / history rule (incl. financially Closed rounds) is in lifecycle.logic.js.
+const { OPEN_ROUND_STATUSES, OPEN_VOYAGE_STATUSES } = require('../../utils/lifecycle.logic');
 
 const isOpenRound = (status) => OPEN_ROUND_STATUSES.includes(status);
 const isOpenVoyage = (status) => OPEN_VOYAGE_STATUSES.includes(status);
@@ -104,7 +104,35 @@ const vesselRow = (vessel, blocks) => {
   };
 };
 
+// ── History side ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Counts of a set of history voyages. A voyage in a closed round may be neither Completed nor Cancelled. */
+const historyCounts = (voyages) => ({
+  voyages: voyages.length,
+  completed: voyages.filter((v) => v.status === 'Completed').length,
+  cancelled: voyages.filter((v) => v.status === 'Cancelled').length,
+});
+
+/** Newest start date first (no date last), then round number descending. */
+const orderHistoryRounds = (rounds) => [...rounds].sort((a, b) => {
+  const t = (d) => (d ? new Date(d).getTime() : -Infinity);
+  return byTime(t(b.startDate), t(a.startDate)) || String(b.roundNumber || '').localeCompare(String(a.roundNumber || ''));
+});
+
+/**
+ * Level 2 block of one round on the history side: same shape as roundBlock, plus the round's closeStatus.
+ * A Cancelled voyage is not in the capacity engine, so its numbers are null (shown as a dash), not 0.
+ */
+const historyBlock = (round, voyages, capRows) => {
+  const block = roundBlock(round, voyages, capRows);
+  const rows = block.voyages.map((v) => (v.status === 'Cancelled'
+    ? { ...v, loadedTEU: null, onboardTEU: null, remainingTEU: null, utilisationPct: null }
+    : v));
+  return { round: { ...block.round, closeStatus: round.closeStatus || 'Open' }, totals: totalsOf(rows), voyages: rows };
+};
+
 module.exports = {
+  historyCounts, orderHistoryRounds, historyBlock,
   OPEN_ROUND_STATUSES, OPEN_VOYAGE_STATUSES, isOpenRound, isOpenVoyage,
   orderRounds, nextVoyage, voyageNumbers, totalsOf, roundBlock, vesselRow,
 };

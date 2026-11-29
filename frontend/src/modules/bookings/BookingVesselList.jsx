@@ -16,17 +16,20 @@ const EMPTY = {
   remaining:   { title: 'No vessels with remaining bookings', message: 'Vessels appear here when a Discharge import did not find containers Final Loading expected.' },
 };
 
+const HISTORY_EMPTY = { title: 'No vessels in history', message: 'Vessels appear here when this section has bookings that are cancelled, or on completed or cancelled voyages and finished or closed rounds.' };
+
 /**
  * Bookings page, first level of every section: one row per vessel (open rounds, voyages, bookings, total TEU, total freight).
  * Estimated / Operational also list vessels with 0 bookings (so booking can start there); Discharged / Remaining only
  * vessels that have such bookings. Mount with a `key` that changes with the section / filters so paging restarts at 1.
  */
-export default function BookingVesselList({ tab, filters, includeClosed, onOpen }) {
+export default function BookingVesselList({ tab, filters, includeClosed, lifecycle, onOpen }) {
+  const empty = lifecycle === 'history' ? HISTORY_EMPTY : EMPTY[tab];
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isFetching, isPlaceholderData } = useQuery({
-    queryKey: ['booking-vessel-summary', tab, filters, includeClosed, page],
-    queryFn: () => bookingsService.vesselSummary({ tab, ...filters, includeClosed: includeClosed ? 1 : 0, page, limit: 20 }).then((r) => r.data),
+    queryKey: ['booking-vessel-summary', lifecycle || 'all', tab, filters, includeClosed, page],
+    queryFn: () => bookingsService.vesselSummary({ tab, ...filters, includeClosed: includeClosed ? 1 : 0, lifecycle, page, limit: 20 }).then((r) => r.data),
     placeholderData: keepPreviousData,
   });
 
@@ -39,7 +42,7 @@ export default function BookingVesselList({ tab, filters, includeClosed, onOpen 
         {isLoading ? (
           <LoadingSpinner fullPage />
         ) : !rows.length ? (
-          <EmptyState title={EMPTY[tab].title} message={EMPTY[tab].message} />
+          <EmptyState title={empty.title} message={empty.message} />
         ) : (
           <div className="overflow-x-auto" style={{ opacity: isFetching && isPlaceholderData ? 0.55 : 1, transition: 'opacity .15s' }}>
             <table className="w-full border-collapse" style={{ minWidth: 760 }}>

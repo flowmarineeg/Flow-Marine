@@ -15,12 +15,12 @@ const fmtMoney = (n) => (n != null ? `$${Number(n).toLocaleString('en-US', { min
  * Clicking a round opens its booking rows.
  * Mount with a `key` that changes with the section / vessel / filters so paging restarts at 1.
  */
-export default function BookingRoundList({ tab, vesselId, filters, includeClosed, onOpen }) {
+export default function BookingRoundList({ tab, vesselId, filters, includeClosed, lifecycle, onOpen }) {
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isFetching, isPlaceholderData } = useQuery({
-    queryKey: ['booking-round-summary', tab, vesselId, filters, includeClosed, page],
-    queryFn: () => bookingsService.roundSummary({ tab, vesselId, ...filters, includeClosed: includeClosed ? 1 : 0, page, limit: 20 }).then((r) => r.data),
+    queryKey: ['booking-round-summary', lifecycle || 'all', tab, vesselId, filters, includeClosed, page],
+    queryFn: () => bookingsService.roundSummary({ tab, vesselId, ...filters, includeClosed: includeClosed ? 1 : 0, lifecycle, page, limit: 20 }).then((r) => r.data),
     placeholderData: keepPreviousData,
   });
 
@@ -35,7 +35,7 @@ export default function BookingRoundList({ tab, vesselId, filters, includeClosed
         ) : !rows.length ? (
           <EmptyState
             title="No rounds to show for this vessel"
-            message={includeClosed ? 'This vessel has no Planned, Active or Completed round with bookings of this kind.' : 'This vessel has no Planned or Active round. Tick "Include completed rounds" to see finished ones.'}
+            message={lifecycle === 'history' ? 'This vessel has no history bookings in this section with these filters.' : includeClosed ? 'This vessel has no Planned, Active or Completed round with bookings of this kind.' : 'This vessel has no Planned or Active round. Tick "Include completed rounds" to see finished ones.'}
           />
         ) : (
           <div className="overflow-x-auto" style={{ opacity: isFetching && isPlaceholderData ? 0.55 : 1, transition: 'opacity .15s' }}>

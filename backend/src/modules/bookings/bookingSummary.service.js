@@ -19,6 +19,7 @@ const {
   TABS, summariseEstimated, summariseOperational, summariseByStatus, sortRows,
   roundStatusesFor, parseIncludeClosed, wantsZeroRows, rollupRounds, rollupVessels,
 } = require('./bookingSummary.logic');
+const { parseLifecycle, isCurrentRound, isCurrentVoyage, roundLifecycleQuery, bookingLifecycleQuery } = require('../../utils/lifecycle.logic');
 
 const idOrNull = (v, label) => {
   if (v === undefined || v === null || v === '') return null;
@@ -102,24 +103,35 @@ const voyageSummary = async (params = {}, scope = null) => {
 };
 
 // Round rows of a tab: the shared core of the vessel and round summaries. Rounds are the open ones (Planned / Active),
-// plus Completed when includeClosed (default per tab, see parseIncludeClosed); Cancelled rounds never. vesselId / roundId
-// narrow them. Totals come from totalsByVoyage over the voyages of exactly those rounds.
+// plus Completed when includeClosed (default per tab, see parseIncludeClosed); Cancelled rounds never. With
+// `lifecycle` (which replaces includeClosed): current = current rounds and their current voyages; history = every round
+// (Cancelled too; a current round can hold history bookings). The booking condition is the same one the lists use, so
+// the three levels add up. vesselId / roundId narrow the rounds. Totals come from totalsByVoyage over the voyages of exactly those rounds.
 const roundRowsOf = async (params, scope, { vesselId = null, roundId = null } = {}) => {
   const tab = assertTab(params);
   const layer1 = tab === 'estimated';
-  const includeClosed = parseIncludeClosed(params.includeClosed, tab);
+  const side = parseLifecycle(params.lifecycle);
+  const includeClosed = side ? undefined : parseIncludeClosed(params.includeClosed, tab);
 
   const { match, filters } = bookingMatch(params, scope, layer1, tab);
-  const roundQuery = { status: { $in: roundStatusesFor(includeClosed) } };
+  let roundQuery = { status: { $in: roundStatusesFor(includeClosed) } };
+  if (side) roundQuery = side === 'current' ? roundLifecycleQuery('current') : {};
   if (vesselId) roundQuery.vesselId = vesselId;
   if (roundId) roundQuery._id = roundId;
-  const rounds = await Round.find(roundQuery).select('vesselId roundNumber roundName status startDate').lean();
-  const voyages = await Voyage.find({ roundId: { $in: rounds.map((r) => r._id) } }).select('roundId status').lean();
+  const rounds = await Round.find(roundQuery).select('vesselId roundNumber roundName status closeStatus startDate').lean();
+  let voyages = await Voyage.find({ roundId: { $in: rounds.map((r) => r._id) } }).select('roundId status').lean();
+  let currentVoyages = [];
+  if (side) {
+    const currentRounds = new Map(rounds.filter(isCurrentRound).map((r) => [String(r._id), r]));
+    currentVoyages = voyages.filter((v) => isCurrentVoyage(v, currentRounds.get(String(v.roundId))));
+    if (side === 'current') voyages = currentVoyages;
+  }
   match.voyageId = { $in: voyages.map((v) => v._id) };
+  if (side) match.$and = [bookingLifecycleQuery(side, currentVoyages.map((v) => v._id))];
 
   const totals = await totalsByVoyage(match, layer1);
-  const zeroRows = wantsZeroRows(tab, { scoped: !!scope, ...filters });
-  const roundRows = rollupRounds({ rounds, voyages, totals, zeroRows });
+  const zeroRows = side !== 'history' && wantsZeroRows(tab, { scoped: !!scope, ...filters });
+  const roundRows = rollupRounds({ rounds, voyages, totals, zeroRows, countOnlyWithRows: side === 'history' });
 
   const vessels = await Vessel.find({ _id: { $in: [...new Set(roundRows.map((r) => String(r.vesselId)))] } }).select('vesselCode vesselName').lean();
   return { roundRows, vessels: new Map(vessels.map((v) => [String(v._id), v])), includeClosed };

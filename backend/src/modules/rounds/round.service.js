@@ -15,6 +15,7 @@ const { assertNoConsecutivePorts } = require('../routes/routeLegs.logic');
 const { nextNumber } = require('../../utils/autoNumber');
 const { invalidateRoundCache } = require('../capacity/capacity.service');
 const { escapeRegex } = require('../../utils/escapeRegex');
+const { parseLifecycle, roundLifecycleQuery } = require('../../utils/lifecycle.logic');
 const { DEFAULT_PAGE, DEFAULT_LIMIT, ROUND_STATUS } = require('../../config/constants');
 
 // Valid status transitions
@@ -88,8 +89,10 @@ const assertNoOpenBookings = async (round) => {
 };
 
 // ─── List ─────────────────────────────────────────────────────────────────────
-const list = async ({ page = DEFAULT_PAGE, limit = DEFAULT_LIMIT, search = '', status = '', serviceId = '' } = {}) => {
+const list = async ({ page = DEFAULT_PAGE, limit = DEFAULT_LIMIT, search = '', status = '', serviceId = '', lifecycle = '' } = {}) => {
   const query = {};
+  const side = parseLifecycle(lifecycle);
+  if (side) query.$and = [roundLifecycleQuery(side)]; // a status filter can only narrow inside the side
   if (status)    query.status    = status;
   if (serviceId) query.serviceId = serviceId;
   if (search) {

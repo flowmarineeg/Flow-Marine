@@ -125,7 +125,7 @@ const roundOrder = (a, b) => {
  * totals: Map(voyageId -> {bookings, totalFreight, totalTEU}). A round is kept when it has bookings, or (zeroRows) when it
  * has at least one non-Cancelled voyage. `voyages` counts the non-Cancelled voyages.
  */
-const rollupRounds = ({ rounds, voyages, totals, zeroRows }) => {
+const rollupRounds = ({ rounds, voyages, totals, zeroRows, countOnlyWithRows = false }) => {
   const byRound = new Map();
   for (const v of voyages) {
     const k = String(v.roundId);
@@ -142,10 +142,12 @@ const rollupRounds = ({ rounds, voyages, totals, zeroRows }) => {
     }
     const live = vs.filter((v) => v.status !== 'Cancelled').length;
     if (!(bookings > 0 || (zeroRows && live > 0))) continue;
+    // history side: the voyage count is the voyages that have rows there (a Cancelled voyage's bookings are history too)
+    const counted = countOnlyWithRows ? vs.filter((v) => totals.has(String(v._id))).length : live;
     out.push({
       roundId: r._id, vesselId: r.vesselId, roundNumber: r.roundNumber, roundName: r.roundName || null,
       roundStatus: r.status, startDate: r.startDate || null,
-      voyages: live, bookings, totalTEU: teu, totalFreight: money(freight),
+      voyages: counted, bookings, totalTEU: teu, totalFreight: money(freight),
     });
   }
   return out.sort(roundOrder);

@@ -2,6 +2,7 @@
 
 const ExcelJS  = require('exceljs');
 const archiver = require('archiver');
+const { lifecycleCondition } = require('../../utils/lifecycle.query');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sprint 040 — human-readable export names, used only for the metadata sheet
@@ -345,6 +346,12 @@ const fetchData = async (moduleName, filters = {}, selectedIds = []) => {
     return Object.keys(q).length ? q : null;
   };
 
+  // filters.lifecycle (rounds, voyages, both booking layers): the same current / history rule as the screens
+  const withSide = async (kind, q) => {
+    const side = await lifecycleCondition(kind, filters.lifecycle);
+    return side ? { ...q, $and: [side] } : q;
+  };
+
   switch (moduleName) {
     case 'vessels': {
       const Vessel = require('../vessels/vessel.model');
@@ -427,7 +434,7 @@ const fetchData = async (moduleName, filters = {}, selectedIds = []) => {
       if (filters.status) q.status = filters.status;
       const dr = dateRange(filters.dateFrom, filters.dateTo);
       if (dr) q.startDate = dr;
-      const rows = await Round.find(q)
+      const rows = await Round.find(await withSide('rounds', q))
         .populate('serviceId', 'serviceCode serviceName')
         .populate('vesselId',  'vesselCode vesselName')
         .sort({ createdAt: -1 }).lean();
@@ -451,7 +458,7 @@ const fetchData = async (moduleName, filters = {}, selectedIds = []) => {
       const q = { ...idFilter };
       if (filters.status)    q.status    = filters.status;
       if (filters.serviceId) q.serviceId = filters.serviceId;
-      const rows = await Voyage.find(q)
+      const rows = await Voyage.find(await withSide('voyages', q))
         .populate('roundId',   'roundNumber roundName')
         .populate('serviceId', 'serviceCode')
         .populate('polId',     'name code')
@@ -484,7 +491,7 @@ const fetchData = async (moduleName, filters = {}, selectedIds = []) => {
       if (filters.voyageId) q.voyageId = filters.voyageId;
       if (filters.roundId && !filters.voyageId && /^[a-f0-9]{24}$/i.test(String(filters.roundId))) q.voyageId = { $in: await require('../voyages/voyage.model').find({ roundId: filters.roundId }).distinct('_id') }; // Bookings page level 3: one round
       if (filters.agentId)  q.agentId  = filters.agentId;
-      const rows = await Booking.find(q)
+      const rows = await Booking.find(await withSide('bookings', q))
         .populate('voyageId',        'voyageNumber voyageName')
         .populate('agentId',         'agentCode agentName')
         .populate('polId',           'name')
@@ -526,7 +533,7 @@ const fetchData = async (moduleName, filters = {}, selectedIds = []) => {
       if (filters.voyageId) q.voyageId = filters.voyageId;
       if (filters.roundId && !filters.voyageId && /^[a-f0-9]{24}$/i.test(String(filters.roundId))) q.voyageId = { $in: await require('../voyages/voyage.model').find({ roundId: filters.roundId }).distinct('_id') }; // Bookings page level 3: one round
       if (filters.agentId)  q.agentId  = filters.agentId;
-      const rows = await ManualBooking.find(q)
+      const rows = await ManualBooking.find(await withSide('bookings', q))
         .populate('voyageId', 'voyageNumber voyageName')
         .populate('agentId',  'agentCode agentName')
         .populate('polId',    'name')

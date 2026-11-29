@@ -1,11 +1,1 @@
-Cannot access 'setManualPage' before initialization
-src/modules/bookings/BookingList.jsx (89:5) @ BookingList
-
-
-  87 |     setManualSelected([]);
-  88 |     setPage(1);
-> 89 |     setManualPage(1);
-     |     ^
-  90 |   }
-
-when open the boonig taps it get this error handle check and fix it
+Leave those 3 lint errors, do not change them. Do not start Sprint D yet, I am testing Sprint C in the browser now.

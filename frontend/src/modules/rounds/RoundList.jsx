@@ -21,13 +21,17 @@ import FormPage from '@/components/ui/FormPage';
 import RoundForm from '@/modules/rounds/RoundForm';
 
 import ExportButton from '@/components/ui/ExportButton';
+import { withBack } from '@/utils/historyBack';
 
 const fmt = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
-export default function RoundList() {
+/** lifecycle="history" = Analytics -> History: same table, view / search / filters / export only. */
+export default function RoundList({ lifecycle }) {
+  const isHistory = lifecycle === 'history';
   const router  = useRouter();
   const qc      = useQueryClient();
   const { can } = usePermission();
+  const openRound = (id) => router.push(withBack(`/rounds/${id}`, isHistory ? '/history?view=rounds' : ''));
 
   const [page,         setPage]         = useState(1);
   const [search,       setSearch]       = useState('');
@@ -38,8 +42,8 @@ export default function RoundList() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['rounds', page, search, status, serviceId],
-    queryFn:  () => roundsService.list({ page, limit: 20, search, status, serviceId }).then(r => r.data),
+    queryKey: ['rounds', lifecycle || 'all', page, search, status, serviceId],
+    queryFn:  () => roundsService.list({ page, limit: 20, search, status, serviceId, lifecycle }).then(r => r.data),
   });
 
   const { data: servicesData } = useQuery({
@@ -66,10 +70,10 @@ export default function RoundList() {
   return (
     <div className="animate-fadeIn">
       <PageHeader
-        title="Rounds"
-        subtitle="Create and manage operational shipping rounds"
+        title={isHistory ? 'Rounds history' : 'Rounds'}
+        subtitle={isHistory ? 'Completed, cancelled and financially closed rounds' : 'Create and manage operational shipping rounds'}
         action={
-          can('rounds', 'create') && (
+          !isHistory && can('rounds', 'create') && (
             <Button onClick={() => setModal('create')}>+ New Round</Button>
           )
         }
@@ -88,7 +92,7 @@ export default function RoundList() {
           <option value="">All Statuses</option>
           {ROUND_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <ExportButton module="rounds" filters={{ status, serviceId }} selectedIds={selected} onClear={() => setSelected([])} />
+        <ExportButton module="rounds" filters={{ status, serviceId, lifecycle }} selectedIds={selected} onClear={() => setSelected([])} />
       </div>
 
       {/* Table */}
@@ -96,7 +100,7 @@ export default function RoundList() {
         {isLoading ? (
           <LoadingSpinner fullPage />
         ) : rounds.length === 0 ? (
-          <EmptyState title="No rounds found" message="Create a round, then add its voyages." />
+          <EmptyState title="No rounds found" message={isHistory ? 'Rounds appear here once they are completed, cancelled or financially closed.' : 'Create a round, then add its voyages.'} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
@@ -142,7 +146,7 @@ export default function RoundList() {
                     {/* Voyages */}
                     <td>
                       <button
-                        onClick={() => router.push(`/rounds/${round._id}`)}
+                        onClick={() => openRound(round._id)}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full hover:bg-teal-100 transition"
                       >
                         <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -153,18 +157,21 @@ export default function RoundList() {
                     </td>
 
                     {/* Status */}
-                    <td><Badge label={round.status} /></td>
+                    <td>
+                      <Badge label={round.status} />
+                      {isHistory && round.closeStatus === 'Closed' && <span className="ml-1" title="Accounts closed"><Badge label="Closed" /></span>}
+                    </td>
 
                     {/* Actions */}
                     <td>
                       <div className="flex items-center gap-3">
                         <button
-                          onClick={() => router.push(`/rounds/${round._id}`)}
+                          onClick={() => openRound(round._id)}
                           className="text-xs font-medium text-teal-600 hover:text-teal-800 transition"
                         >
                           View
                         </button>
-                        {can('rounds', 'update') && (
+                        {!isHistory && can('rounds', 'update') && (
                           <button
                             onClick={() => setModal({ edit: round })}
                             className="text-xs font-medium text-gray-500 hover:text-gray-800 transition"
@@ -172,7 +179,7 @@ export default function RoundList() {
                             Edit
                           </button>
                         )}
-                        {can('rounds', 'delete') && (
+                        {!isHistory && can('rounds', 'delete') && (
                           <button
                             onClick={() => setDeleteTarget(round)}
                             className="text-xs font-medium text-red-400 hover:text-red-600 transition"

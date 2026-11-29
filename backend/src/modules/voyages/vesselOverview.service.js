@@ -11,13 +11,17 @@ const { computeRoundCapacity } = require('../capacity/capacity.service');
 const { escapeRegex } = require('../../utils/escapeRegex');
 const { parsePaging } = require('../locations/paging.logic');
 const logic = require('./vesselOverview.logic');
+const { parseLifecycle, isCurrentRound, roundLifecycleQuery, voyageLifecycleQuery } = require('../../utils/lifecycle.logic');
+
+const HISTORY_ROUNDS_PER_PAGE = 10;
+const VOYAGE_FIELDS = 'roundId voyageNumber voyageName direction status sequence polId podId etd eta atd ata';
 
 const openRoundsWithVoyages = async (roundFilter) => {
-  const rounds = await Round.find({ ...roundFilter, status: { $in: logic.OPEN_ROUND_STATUSES } })
+  const rounds = await Round.find({ ...roundFilter, ...roundLifecycleQuery('current') })
     .select('vesselId roundNumber roundName status startDate endDate').lean();
   if (!rounds.length) return { rounds: [], voyagesByRound: new Map() };
   const voyages = await Voyage.find({ roundId: { $in: rounds.map((r) => r._id) }, status: { $in: logic.OPEN_VOYAGE_STATUSES } })
-    .select('roundId voyageNumber voyageName direction status sequence polId podId etd eta atd ata')
+    .select(VOYAGE_FIELDS)
     .populate('polId', 'name code').populate('podId', 'name code')
     .lean();
   const voyagesByRound = new Map();
@@ -42,18 +46,71 @@ const capacityRows = async (rounds) => {
 const blocksOf = (rounds, voyagesByRound, capByRound) =>
   rounds.map((r) => logic.roundBlock(r, voyagesByRound.get(String(r._id)) || [], capByRound.get(String(r._id)) || new Map()));
 
-/** Level 1: GET /voyages/vessel-overview?search=&page=&limit= */
-const vesselList = async (params = {}) => {
-  const search = String(params.search || '').trim();
-  const { rounds, voyagesByRound } = await openRoundsWithVoyages({});
-  const vesselIds = [...new Set(rounds.map((r) => String(r.vesselId)))];
-
+const findVessels = (vesselIds, search) => {
   const vq = { _id: { $in: vesselIds } };
   if (search) {
     const rx = { $regex: escapeRegex(search), $options: 'i' };
     vq.$or = [{ vesselName: rx }, { vesselCode: rx }];
   }
-  const vessels = await Vessel.find(vq).select('vesselCode vesselName capacity').sort({ vesselName: 1, _id: 1 }).lean();
+  return Vessel.find(vq).select('vesselCode vesselName capacity').sort({ vesselName: 1, _id: 1 }).lean();
+};
+
+const vesselIdsOf = (rounds) => [...new Set(rounds.map((r) => String(r.vesselId)))];
+
+// History voyages of the rounds matching roundFilter, grouped by round; rounds without a history voyage are dropped.
+// A current round is kept when it has a Completed or Cancelled voyage.
+const historyRoundsWithVoyages = async (roundFilter, { populatePorts = false } = {}) => {
+  const rounds = await Round.find(roundFilter).select('vesselId roundNumber roundName status closeStatus startDate endDate').lean();
+  const currentIds = rounds.filter(isCurrentRound).map((r) => r._id);
+  const query = Voyage.find({ $and: [{ roundId: { $in: rounds.map((r) => r._id) } }, voyageLifecycleQuery('history', currentIds)] })
+    .select(VOYAGE_FIELDS);
+  if (populatePorts) query.populate('polId', 'name code').populate('podId', 'name code');
+  const voyagesByRound = new Map();
+  for (const v of await query.lean()) {
+    const k = String(v.roundId);
+    if (!voyagesByRound.has(k)) voyagesByRound.set(k, []);
+    voyagesByRound.get(k).push(v);
+  }
+  return { rounds: rounds.filter((r) => voyagesByRound.has(String(r._id))), voyagesByRound };
+};
+
+// History level 1: counts only, so the capacity engine is not run over all of history.
+const historyVesselList = async (params, search) => {
+  const { rounds, voyagesByRound } = await historyRoundsWithVoyages({});
+  const vessels = await findVessels(vesselIdsOf(rounds), search);
+  const { page, limit, skip } = parsePaging(params);
+  const data = vessels.slice(skip, skip + limit).map((v) => {
+    const own = rounds.filter((r) => String(r.vesselId) === String(v._id));
+    return {
+      vesselId: v._id, vesselCode: v.vesselCode, vesselName: v.vesselName, rounds: own.length,
+      ...logic.historyCounts(own.flatMap((r) => voyagesByRound.get(String(r._id)))),
+    };
+  });
+  return { data, total: vessels.length, page, limit };
+};
+
+// History level 2: the vessel's rounds, newest first, paged; TEU comes from the engine for the rounds on the page.
+const historyVesselDetail = async (vesselId, params) => {
+  const { rounds, voyagesByRound } = await historyRoundsWithVoyages({ vesselId }, { populatePorts: true });
+  const { page, limit, skip } = parsePaging({ page: params.page, limit: params.limit || HISTORY_ROUNDS_PER_PAGE });
+  const pageRounds = logic.orderHistoryRounds(rounds).slice(skip, skip + limit);
+  const capByRound = await capacityRows(pageRounds);
+  const counts = logic.historyCounts(rounds.flatMap((r) => voyagesByRound.get(String(r._id))));
+  return {
+    totals: { rounds: rounds.length, ...counts },
+    rounds: pageRounds.map((r) => logic.historyBlock(r, voyagesByRound.get(String(r._id)), capByRound.get(String(r._id)) || new Map())),
+    paging: { total: rounds.length, page, limit },
+  };
+};
+
+/** Level 1: GET /voyages/vessel-overview?lifecycle=&search=&page=&limit= (lifecycle defaults to current) */
+const vesselList = async (params = {}) => {
+  const side = parseLifecycle(params.lifecycle) || 'current';
+  const search = String(params.search || '').trim();
+  if (side === 'history') return historyVesselList(params, search);
+
+  const { rounds, voyagesByRound } = await openRoundsWithVoyages({});
+  const vessels = await findVessels(vesselIdsOf(rounds), search);
 
   const { page, limit, skip } = parsePaging(params);
   const pageVessels = vessels.slice(skip, skip + limit);
@@ -68,11 +125,14 @@ const vesselList = async (params = {}) => {
   return { data, total: vessels.length, page, limit };
 };
 
-/** Level 2: GET /voyages/vessel-overview/:vesselId */
-const vesselDetail = async (vesselId) => {
+/** Level 2: GET /voyages/vessel-overview/:vesselId?lifecycle=&page=&limit= */
+const vesselDetail = async (vesselId, params = {}) => {
+  const side = parseLifecycle(params.lifecycle) || 'current';
   if (!mongoose.isValidObjectId(String(vesselId))) throw { status: 400, message: 'Invalid vessel' };
   const vessel = await Vessel.findById(vesselId).select('vesselCode vesselName capacity').lean();
   if (!vessel) throw { status: 404, message: 'Vessel not found' };
+  const head = { _id: vessel._id, vesselCode: vessel.vesselCode, vesselName: vessel.vesselName, capacity: vessel.capacity ?? null };
+  if (side === 'history') return { vessel: head, ...(await historyVesselDetail(vessel._id, params)) };
 
   const { rounds, voyagesByRound } = await openRoundsWithVoyages({ vesselId: vessel._id });
   const capByRound = await capacityRows(rounds);
@@ -82,7 +142,7 @@ const vesselDetail = async (vesselId) => {
   const all = ordered.flatMap((b) => b.voyages);
 
   return {
-    vessel: { _id: vessel._id, vesselCode: vessel.vesselCode, vesselName: vessel.vesselName, capacity: vessel.capacity ?? null },
+    vessel: head,
     totals: { ...logic.totalsOf(all), openVoyages: all.length, openRounds: ordered.length },
     rounds: ordered,
   };

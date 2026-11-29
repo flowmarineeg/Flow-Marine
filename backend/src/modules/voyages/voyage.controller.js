@@ -9,8 +9,8 @@ const { success, created, error, paginate } = require('../../utils/responseHelpe
 // GET /voyages
 const list = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, roundId = '', serviceId = '', status = '', polId = '', podId = '' } = req.query;
-    const { data, total } = await voyageService.list({ page, limit, roundId, serviceId, status, polId, podId });
+    const { page = 1, limit = 20, roundId = '', serviceId = '', status = '', polId = '', podId = '', lifecycle = '' } = req.query;
+    const { data, total } = await voyageService.list({ page, limit, roundId, serviceId, status, polId, podId, lifecycle });
     return success(res, data, 'Voyages retrieved', 200, paginate(total, page, limit));
   } catch (err) { next(err); }
 };
@@ -30,7 +30,7 @@ const summary = async (req, res, next) => {
   } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
 };
 
-// GET /voyages/vessel-overview  — Voyages page level 1: vessels with an open round and an open voyage
+// GET /voyages/vessel-overview?lifecycle=  — level 1: vessels with open voyages (default) or with history voyages
 const vesselOverview = async (req, res, next) => {
   try {
     const { data, total, page, limit } = await vesselOverviewService.vesselList(req.query);
@@ -38,10 +38,11 @@ const vesselOverview = async (req, res, next) => {
   } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
 };
 
-// GET /voyages/vessel-overview/:vesselId  — level 2: that vessel's open rounds and voyages
+// GET /voyages/vessel-overview/:vesselId?lifecycle=  — level 2: that vessel's rounds and voyages (history: paged by round)
 const vesselOverviewDetail = async (req, res, next) => {
   try {
-    return success(res, await vesselOverviewService.vesselDetail(req.params.vesselId), 'Vessel voyages retrieved');
+    const { paging, ...data } = await vesselOverviewService.vesselDetail(req.params.vesselId, req.query);
+    return success(res, data, 'Vessel voyages retrieved', 200, paging ? paginate(paging.total, paging.page, paging.limit) : null);
   } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
 };
 

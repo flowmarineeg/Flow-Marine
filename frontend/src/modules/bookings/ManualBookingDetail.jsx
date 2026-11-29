@@ -12,6 +12,7 @@ import FormPage         from '@/components/ui/FormPage';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useState } from 'react';
 import ManualBookingForm from '@/modules/bookings/ManualBookingForm';
+import { backTarget } from '@/utils/historyBack';
 
 const fmt      = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }) : '—';
 const fmtMoney = (n) => n != null ? `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—';
@@ -47,7 +48,7 @@ export default function ManualBookingDetail({ booking, onMutated }) {
     onSuccess: () => {
       toast.success('Estimated booking deleted');
       qc.invalidateQueries(['manual-bookings']);
-      router.push('/bookings?tab=manual');
+      router.push(backTarget('/bookings?tab=manual'));
     },
     onError: (e) => showErrorToast(e, 'delete'),
   });

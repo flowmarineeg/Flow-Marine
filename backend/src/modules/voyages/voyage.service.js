@@ -12,6 +12,7 @@ const Port     = require('../locations/port.model');
 const { VOYAGE_STATUS, DEFAULT_PAGE, DEFAULT_LIMIT } = require('../../config/constants');
 
 const { invalidateRoundCache } = require('../capacity/capacity.service');
+const { lifecycleCondition } = require('../../utils/lifecycle.query');
 
 // ─── Valid status transitions ─────────────────────────────────────────────────
 const STATUS_TRANSITIONS = {
@@ -37,9 +38,11 @@ const validateTransition = (current, next) => {
 const list = async ({
   page = DEFAULT_PAGE, limit = DEFAULT_LIMIT,
   roundId = '', serviceId = '', status = '',
-  polId = '', podId = '',
+  polId = '', podId = '', lifecycle = '',
 } = {}) => {
   const query = {};
+  const side = await lifecycleCondition('voyages', lifecycle);
+  if (side) query.$and = [side]; // a status / round filter can only narrow inside the side
   if (roundId)   query.roundId   = roundId;
   if (serviceId) query.serviceId = serviceId;
   if (status) {

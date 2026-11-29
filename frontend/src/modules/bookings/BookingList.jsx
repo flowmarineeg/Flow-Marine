@@ -27,6 +27,7 @@ import DrillCrumb        from '@/components/ui/DrillCrumb';
 import BookingsTable from '@/modules/bookings/BookingsTable';
 import ManualBookingsTable from '@/modules/bookings/ManualBookingsTable';
 import DischargeListExportModal from '@/modules/bookings/DischargeListExportModal';
+import { withBack } from '@/utils/historyBack';
 
 const fmt      = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
@@ -34,7 +35,10 @@ const fmt      = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-di
 const URL_TO_TAB = { estimated: 'manual', operational: 'detail', discharged: 'discharged', remaining: 'remaining' };
 const TAB_TO_URL = { manual: 'estimated', detail: 'operational', discharged: 'discharged', remaining: 'remaining' };
 
-export default function BookingList() {
+/** lifecycle="history" = Analytics -> History: same drill-down, view / search / filters / export only. */
+export default function BookingList({ lifecycle }) {
+  const isHistory = lifecycle === 'history';
+  const basePath = isHistory ? '/history' : '/bookings';
   const router  = useRouter();
   const qc      = useQueryClient();
   const { can } = usePermission();
@@ -51,8 +55,15 @@ export default function BookingList() {
   const level = roundId ? 3 : vesselId ? 2 : 1;
   const go = (patch) => {
     const p = new URLSearchParams(searchParams.toString());
+    if (isHistory) p.set('view', 'bookings');
     for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined || v === '') p.delete(k); else p.set(k, v); }
-    router.push(`/bookings?${p.toString()}`);
+    router.push(`${basePath}?${p.toString()}`);
+  };
+  // detail pages opened from History come back to this exact level
+  const openDetail = (path) => {
+    const p = new URLSearchParams(searchParams.toString());
+    p.set('view', 'bookings');
+    router.push(withBack(path, isHistory ? `/history?${p.toString()}` : ''));
   };
 
   const [page,         setPage]         = useState(1);
@@ -99,15 +110,15 @@ export default function BookingList() {
   // share this same query/table, just scoped by dischargeStatus.
   const dischargeStatusParam = activeTab === 'discharged' ? 'Discharged' : activeTab === 'remaining' ? 'Remaining' : '';
   const { data, isLoading } = useQuery({
-    queryKey: ['bookings', page, search, status, roundId, voyageFilter, agentId, partnerId, dischargeStatusParam],
-    queryFn:  () => bookingsService.list({ page, limit: 20, search, status, roundId, voyageId: voyageFilter, agentId, partnerId, dischargeStatus: dischargeStatusParam }).then(r => r.data),
+    queryKey: ['bookings', page, search, status, roundId, voyageFilter, agentId, partnerId, dischargeStatusParam, lifecycle || 'all'],
+    queryFn:  () => bookingsService.list({ page, limit: 20, search, status, roundId, voyageId: voyageFilter, agentId, partnerId, dischargeStatus: dischargeStatusParam, lifecycle }).then(r => r.data),
     enabled:  ['detail', 'discharged', 'remaining'].includes(activeTab) && !!roundId,
   });
 
   // Layer 1 — Manual Bookings
   const { data: manualData, isLoading: manualLoading } = useQuery({
-    queryKey: ['manual-bookings', manualPage, manualSearch, manualStatus, roundId, voyageFilter, manualAgentId, partnerId, manualKind],
-    queryFn:  () => bookingsService.listManual({ page: manualPage, limit: 20, search: manualSearch, status: manualStatus, roundId, voyageId: voyageFilter, agentId: manualAgentId, partnerId, kind: manualKind }).then(r => r.data),
+    queryKey: ['manual-bookings', manualPage, manualSearch, manualStatus, roundId, voyageFilter, manualAgentId, partnerId, manualKind, lifecycle || 'all'],
+    queryFn:  () => bookingsService.listManual({ page: manualPage, limit: 20, search: manualSearch, status: manualStatus, roundId, voyageId: voyageFilter, agentId: manualAgentId, partnerId, kind: manualKind, lifecycle }).then(r => r.data),
     enabled:  activeTab === 'manual' && !!roundId,
   });
 
@@ -119,8 +130,8 @@ export default function BookingList() {
 
   // Names for the breadcrumb on levels 2 and 3 (any round of the vessel, completed ones too, so a deep link always resolves).
   const ctxQ = useQuery({
-    queryKey: ['booking-ctx', summaryTab, vesselId, roundId],
-    queryFn:  () => bookingsService.roundSummary({ tab: summaryTab, ...(roundId ? { roundId } : { vesselId }), includeClosed: 1, limit: 100 }).then(r => r.data.data),
+    queryKey: ['booking-ctx', summaryTab, vesselId, roundId, lifecycle || 'all'],
+    queryFn:  () => bookingsService.roundSummary({ tab: summaryTab, ...(roundId ? { roundId } : { vesselId }), includeClosed: 1, lifecycle, limit: 100 }).then(r => r.data.data),
     enabled:  level > 1,
     staleTime: 60 * 1000,
   });
@@ -150,7 +161,7 @@ export default function BookingList() {
   const sc = 'text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-700 focus:outline-none focus:border-teal-500 cursor-pointer';
 
   // The same search / agent / partner / status narrow the vessel and round rows as the table below
-  const closedToggle = (
+  const closedToggle = !isHistory && (
     <label className="flex items-center gap-1.5 text-[13px] text-gray-600 cursor-pointer select-none">
       <input type="checkbox" checked={includeClosed} onChange={e => go({ closed: e.target.checked ? '1' : '0' })} className="w-3.5 h-3.5 cursor-pointer accent-teal-600" />
       Include completed rounds
@@ -258,10 +269,10 @@ export default function BookingList() {
     <div className="animate-fadeIn min-w-0 w-full">
 
       <PageHeader
-        title="Bookings"
-        subtitle="Manage cargo bookings on voyages"
+        title={isHistory ? 'Bookings history' : 'Bookings'}
+        subtitle={isHistory ? 'Cancelled bookings, and bookings of completed or cancelled voyages and finished or closed rounds' : 'Manage cargo bookings on voyages'}
         action={
-          can('bookings', 'create') && (
+          !isHistory && can('bookings', 'create') && (
             <div className="flex gap-2 flex-wrap">
               {can('bookings', 'import') && (
                 <Button variant="secondary" onClick={() => router.push('/bookings/import')}>↑ Import</Button>
@@ -325,15 +336,15 @@ export default function BookingList() {
             <option value="">All Statuses</option>
             {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          {!isPartnerUser && <ExportButton module="bookings" filters={{ roundId, voyageId: voyageFilter, agentId, status }} selectedIds={selected} onClear={() => setSelected([])} />}
+          {!isPartnerUser && <ExportButton module="bookings" filters={{ roundId, voyageId: voyageFilter, agentId, status, lifecycle }} selectedIds={selected} onClear={() => setSelected([])} />}
           {/* Sprint 047 — bulk delete */}
-          {selected.length > 0 && can('bookings', 'delete') && (
+          {!isHistory && selected.length > 0 && can('bookings', 'delete') && (
             <Button variant="danger" size="sm" onClick={() => setBulkConfirm(true)}>
               Delete Selected ({selected.length})
             </Button>
           )}
           {/* Sprint 027 — Discharge List export */}
-          {(!isPartnerUser && can('bookings', 'export') && can('export', 'read')) && (
+          {(!isHistory && !isPartnerUser && can('bookings', 'export') && can('export', 'read')) && (
             <button
               onClick={() => setDischargeOpen(true)}
               className="btn btn-secondary btn-sm flex items-center gap-1.5"
@@ -354,6 +365,7 @@ export default function BookingList() {
               tab={summaryTab}
               filters={{ search, agentId, partnerId, status }}
               includeClosed={includeClosed}
+              lifecycle={lifecycle}
               onOpen={(r) => go({ vessel: r.vesselId, round: null, voyage: null })}
             />
           ) : (
@@ -363,6 +375,7 @@ export default function BookingList() {
               vesselId={vesselId}
               filters={{ search, agentId, partnerId, status }}
               includeClosed={includeClosed}
+              lifecycle={lifecycle}
               onOpen={(r) => go({ vessel: vesselId, round: r.roundId, voyage: null })}
             />
           )}
@@ -377,6 +390,7 @@ export default function BookingList() {
             <EmptyState
               title={activeTab === 'discharged' ? 'No discharged bookings found' : activeTab === 'remaining' ? 'No remaining bookings found' : 'No bookings found'}
               message={
+                isHistory ? 'No history bookings in this round match.' :
                 activeTab === 'discharged'
                   ? 'Bookings appear here once a Discharge import matches their container on this voyage.'
                   : activeTab === 'remaining'
@@ -387,11 +401,11 @@ export default function BookingList() {
           ) : (
             <BookingsTable
               rows={bookings}
-              onView={(b) => router.push(`/bookings/${b._id}`)}
+              onView={(b) => openDetail(`/bookings/${b._id}`)}
               selection={{ selected, onToggle: toggleSelect, onToggleAll: toggleAll }}
-              onEdit={can('bookings', 'update') ? (b) => setModal({ edit: b }) : undefined}
-              onDelete={can('bookings', 'delete') ? setDeleteTarget : undefined}
-              onCancelLoaded={can('bookings', 'update') ? setCancelTarget : undefined}
+              onEdit={!isHistory && can('bookings', 'update') ? (b) => setModal({ edit: b }) : undefined}
+              onDelete={!isHistory && can('bookings', 'delete') ? setDeleteTarget : undefined}
+              onCancelLoaded={!isHistory && can('bookings', 'update') ? setCancelTarget : undefined}
             />
           )}
         </div>
@@ -431,9 +445,9 @@ export default function BookingList() {
             <option value="">All Statuses</option>
             {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          {!isPartnerUser && <ExportButton module="manualBookings" filters={{ roundId, voyageId: voyageFilter, agentId: manualAgentId, status: manualStatus }} selectedIds={[]} />}
+          {!isPartnerUser && <ExportButton module="manualBookings" filters={{ roundId, voyageId: voyageFilter, agentId: manualAgentId, status: manualStatus, lifecycle }} selectedIds={[]} />}
           {/* Sprint 047 — bulk delete */}
-          {manualSelected.length > 0 && can('bookings', 'delete') && (
+          {!isHistory && manualSelected.length > 0 && can('bookings', 'delete') && (
             <Button variant="danger" size="sm" onClick={() => setManualBulkConfirm(true)}>
               Delete Selected ({manualSelected.length})
             </Button>
@@ -448,6 +462,7 @@ export default function BookingList() {
               tab="estimated"
               filters={{ search: manualSearch, agentId: manualAgentId, partnerId, status: manualStatus }}
               includeClosed={includeClosed}
+              lifecycle={lifecycle}
               onOpen={(r) => go({ vessel: r.vesselId, round: null, voyage: null })}
             />
           ) : (
@@ -457,6 +472,7 @@ export default function BookingList() {
               vesselId={vesselId}
               filters={{ search: manualSearch, agentId: manualAgentId, partnerId, status: manualStatus }}
               includeClosed={includeClosed}
+              lifecycle={lifecycle}
               onOpen={(r) => go({ vessel: vesselId, round: r.roundId, voyage: null })}
             />
           )}
@@ -467,13 +483,13 @@ export default function BookingList() {
           {manualLoading ? (
             <LoadingSpinner fullPage />
           ) : !manualBookings.length ? (
-            <EmptyState title="No estimated bookings found" message="Create an estimated booking to record commercial cargo reservations before container numbers are available." />
+            <EmptyState title="No estimated bookings found" message={isHistory ? 'No history bookings in this round match.' : 'Create an estimated booking to record commercial cargo reservations before container numbers are available.'} />
           ) : (
             <ManualBookingsTable
               rows={manualBookings}
-              onView={(m) => router.push(`/bookings/manual/${m._id}`)}
-              selection={{ selected: manualSelected, onToggle: manualToggleSelect, onToggleAll: manualToggleAll }}
-              onDelete={can('bookings', 'delete') ? setManualDeleteTarget : undefined}
+              onView={(m) => openDetail(`/bookings/manual/${m._id}`)}
+              selection={isHistory ? undefined : { selected: manualSelected, onToggle: manualToggleSelect, onToggleAll: manualToggleAll }}
+              onDelete={!isHistory && can('bookings', 'delete') ? setManualDeleteTarget : undefined}
             />
           )}
         </div>

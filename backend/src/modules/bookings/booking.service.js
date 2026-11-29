@@ -4,6 +4,7 @@ const lock = require('../rounds/roundLock');
 const pickFields = require('../../utils/pickFields');
 const mongoose  = require('mongoose');
 const { portFilter } = require('./bookingSummary.logic');
+const { lifecycleCondition } = require('../../utils/lifecycle.query');
 const Booking   = require('./booking.model');
 const Voyage    = require('../voyages/voyage.model');
 const Port      = require('../locations/port.model');
@@ -84,7 +85,7 @@ const list = async ({
   search = '', voyageId = '', agentId = '', roundId = '', partnerId = '',
   status = '', dateFrom = '', dateTo = '',
   dischargeStatus = '', // Sprint 045 — additive: 'Discharged' | 'Remaining'
-  portLegKey = '', portId = '',
+  portLegKey = '', portId = '', lifecycle = '',
 } = {}, scope = null) => {
   const query = {};
   if (roundId) {
@@ -121,6 +122,8 @@ const list = async ({
   // Voyage Details port strip: bookings whose POL or POD is that port call (leg key first, port id for old data).
   const port = portFilter(portLegKey, portId);
   if (port) query.$and = [...(query.$and || []), { $or: port }];
+  const side = await lifecycleCondition('bookings', lifecycle);
+  if (side) query.$and = [...(query.$and || []), side];
 
   const skip = (Number(page) - 1) * Number(limit);
   const [data, total] = await Promise.all([

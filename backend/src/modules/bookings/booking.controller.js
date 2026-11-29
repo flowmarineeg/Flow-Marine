@@ -13,8 +13,8 @@ const fail = (res, next, err) => (err && err.status ? error(res, err.message, er
 
 const list = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, search = '', voyageId = '', agentId = '', roundId = '', partnerId = '', status = '', dateFrom = '', dateTo = '', dischargeStatus = '', portLegKey = '', portId = '' } = req.query;
-    const { data, total } = await bookingService.list({ page, limit, search, voyageId, agentId, roundId, partnerId, status, dateFrom, dateTo, dischargeStatus, portLegKey, portId }, scopeOf(req.user));
+    const { page = 1, limit = 20, search = '', voyageId = '', agentId = '', roundId = '', partnerId = '', status = '', dateFrom = '', dateTo = '', dischargeStatus = '', portLegKey = '', portId = '', lifecycle = '' } = req.query;
+    const { data, total } = await bookingService.list({ page, limit, search, voyageId, agentId, roundId, partnerId, status, dateFrom, dateTo, dischargeStatus, portLegKey, portId, lifecycle }, scopeOf(req.user));
     return success(res, data, 'Bookings retrieved', 200, paginate(total, page, limit));
   } catch (err) { fail(res, next, err); }
 };

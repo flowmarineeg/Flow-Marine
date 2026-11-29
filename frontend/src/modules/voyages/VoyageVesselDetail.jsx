@@ -16,6 +16,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import FormPage from '@/components/ui/FormPage';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Pagination from '@/components/ui/Pagination';
+import { withBack } from '@/utils/historyBack';
 import VoyageEditForm from '@/modules/voyages/VoyageEditForm';
 
 const fmt = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -32,12 +34,19 @@ function Stat({ label, children }) {
 /**
  * Voyages page, level 2: one vessel's open rounds (Planned / Active) and their open voyages, with the capacity
  * numbers of each (capacity engine). Click a voyage to open its details page.
+ * lifecycle="history": the finished voyages by round (newest first, paged through `page` / `onPageChange`), view only.
  */
-export default function VoyageVesselDetail({ vesselId }) {
+export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageChange }) {
+  const isHistory = lifecycle === 'history';
   const router = useRouter();
   const qc = useQueryClient();
   const { can } = usePermission();
-  const q = useVoyageVesselDetail(vesselId);
+  const q = useVoyageVesselDetail(vesselId, { lifecycle, page });
+  const listPath = isHistory ? '/history?view=voyages' : '/voyages';
+  const here = isHistory ? `/history?view=voyages&vessel=${vesselId}&rpage=${page}` : '';
+  const openRound = (id) => router.push(withBack(`/rounds/${id}`, here));
+  const openVoyage = (id) => router.push(isHistory ? withBack(`/voyages/${id}`, here) : `/voyages/${id}?from=${vesselId}`);
+  const columns = ['Voyage', 'POL', 'POD', 'ETD', 'ETA', 'ATD', 'ATA', 'Status', 'Booked TEU', 'Peak load', ...(isHistory ? [] : ['Actions'])];
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [loadingEditId, setLoadingEditId] = useState(null);
@@ -62,7 +71,7 @@ export default function VoyageVesselDetail({ vesselId }) {
 
   const crumb = (
     <div className="flex flex-wrap items-center gap-2 mb-3 text-[13px]">
-      <button type="button" onClick={() => router.push('/voyages')} className="font-semibold text-teal-600 hover:text-teal-800 transition">← Vessels</button>
+      <button type="button" onClick={() => router.push(listPath)} className="font-semibold text-teal-600 hover:text-teal-800 transition">← Vessels</button>
       {q.data && <><span className="text-gray-300">/</span><span className="font-semibold text-gray-800">{q.data.vessel.vesselName}</span><span className="mono text-[11px] text-gray-400">{q.data.vessel.vesselCode}</span></>}
     </div>
   );
@@ -86,27 +95,35 @@ export default function VoyageVesselDetail({ vesselId }) {
   return (
     <div className="animate-fadeIn min-w-0 w-full">
       {crumb}
-      <PageHeader title={vessel.vesselName} subtitle="Open rounds (Planned / Active) and their voyages that are not completed or cancelled" />
+      <PageHeader title={vessel.vesselName} subtitle={isHistory ? 'Voyages in history, grouped by round (newest first)' : 'Open rounds (Planned / Active) and their voyages that are not completed or cancelled'} />
 
       <div className="flex flex-wrap gap-3 mb-5">
         <Stat label="Vessel TEU">{vessel.capacity != null ? vessel.capacity.toLocaleString() : '—'}</Stat>
-        <Stat label="Booked TEU (all open voyages)">{totals.bookedTEU.toLocaleString()}</Stat>
-        <Stat label="Peak load"><LoadBadge pct={totals.peakUtilisationPct} /></Stat>
-        <Stat label="Open rounds / voyages">{totals.openRounds} / {totals.openVoyages}</Stat>
+        {isHistory ? (<>
+          <Stat label="Rounds">{totals.rounds}</Stat>
+          <Stat label="Voyages">{totals.voyages}</Stat>
+          <Stat label="Completed">{totals.completed}</Stat>
+          <Stat label="Cancelled">{totals.cancelled}</Stat>
+        </>) : (<>
+          <Stat label="Booked TEU (all open voyages)">{totals.bookedTEU.toLocaleString()}</Stat>
+          <Stat label="Peak load"><LoadBadge pct={totals.peakUtilisationPct} /></Stat>
+          <Stat label="Open rounds / voyages">{totals.openRounds} / {totals.openVoyages}</Stat>
+        </>)}
       </div>
 
       {!rounds.length ? (
         <div className="card overflow-hidden">
-          <EmptyState title="No open rounds or voyages" message="This vessel has no Planned or Active round with an open voyage." />
+          <EmptyState title={isHistory ? 'No voyages in history' : 'No open rounds or voyages'} message={isHistory ? 'This vessel has no completed or cancelled voyage and no finished or closed round with voyages.' : 'This vessel has no Planned or Active round with an open voyage.'} />
         </div>
       ) : (
         <div className="flex flex-col gap-6">
           {rounds.map((b) => (
             <div key={b.round._id} className="flex flex-col gap-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2 px-1">
-                <button type="button" onClick={() => router.push(`/rounds/${b.round._id}`)} className="mono text-sm font-bold text-teal-700 hover:underline">{b.round.roundNumber}</button>
+                <button type="button" onClick={() => openRound(b.round._id)} className="mono text-sm font-bold text-teal-700 hover:underline">{b.round.roundNumber}</button>
                 <span className="text-xs text-gray-400">{b.round.roundName || '(unnamed)'}</span>
                 <Badge label={b.round.status} />
+                {isHistory && b.round.closeStatus === 'Closed' && <span title="Accounts closed"><Badge label="Closed" /></span>}
                 <span className="text-[11px] text-gray-400">· {fmt(b.round.startDate)} → {fmt(b.round.endDate)}</span>
                 <span className="text-[11px] text-gray-400">· {b.voyages.length} voyage{b.voyages.length !== 1 ? 's' : ''} · {b.totals.bookedTEU.toLocaleString()} TEU booked</span>
                 <LoadBadge pct={b.totals.peakUtilisationPct} />
@@ -117,12 +134,12 @@ export default function VoyageVesselDetail({ vesselId }) {
                   <table className="w-full border-collapse" style={{ minWidth: 1000 }}>
                     <thead>
                       <tr className="table-header">
-                        {['Voyage', 'POL', 'POD', 'ETD', 'ETA', 'ATD', 'ATA', 'Status', 'Booked TEU', 'Peak load', 'Actions'].map((h) => <th key={h}>{h}</th>)}
+                        {columns.map((h) => <th key={h}>{h}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {b.voyages.map((v) => (
-                        <tr key={v._id} className="table-row cursor-pointer" onClick={() => router.push(`/voyages/${v._id}?from=${vessel._id}`)}>
+                        <tr key={v._id} className="table-row cursor-pointer" onClick={() => openVoyage(v._id)}>
                           <td>
                             <span className="mono text-xs font-bold text-gray-700">{getVoyageLabel(v)}</span>
                             {v.direction && <span className="ml-1.5 text-[10px] text-gray-400">{v.direction}</span>}
@@ -134,9 +151,10 @@ export default function VoyageVesselDetail({ vesselId }) {
                           <td className={`text-xs ${v.atd ? 'text-blue-600 font-medium' : 'text-gray-300'}`}>{fmt(v.atd)}</td>
                           <td className={`text-xs ${v.ata ? 'text-blue-600 font-medium' : 'text-gray-300'}`}>{fmt(v.ata)}</td>
                           <td><Badge label={v.status} /></td>
-                          <td><span className="mono text-xs text-gray-700">{v.loadedTEU.toLocaleString()}</span></td>
-                          <td><LoadBadge pct={v.utilisationPct} title={v.remainingTEU != null ? `${v.remainingTEU} TEU free at the busiest leg` : undefined} /></td>
-                          <td onClick={(e) => e.stopPropagation()}>
+                          {/* a Cancelled voyage in history has no capacity numbers (null) */}
+                          <td><span className="mono text-xs text-gray-700">{v.loadedTEU == null ? '—' : v.loadedTEU.toLocaleString()}</span></td>
+                          <td>{v.loadedTEU == null ? <span className="text-gray-300">—</span> : <LoadBadge pct={v.utilisationPct} title={v.remainingTEU != null ? `${v.remainingTEU} TEU free at the busiest leg` : undefined} />}</td>
+                          {!isHistory && <td onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center gap-3">
                               {can('voyages', 'update') && (
                                 <button onClick={() => openEdit(b.round._id, v)} disabled={loadingEditId === v._id} className="text-xs font-medium text-teal-600 hover:text-teal-800 transition disabled:opacity-50">
@@ -147,7 +165,7 @@ export default function VoyageVesselDetail({ vesselId }) {
                                 <button onClick={() => setDeleteTarget(v)} className="text-xs font-medium text-red-400 hover:text-red-600 transition">Delete</button>
                               )}
                             </div>
-                          </td>
+                          </td>}
                         </tr>
                       ))}
                     </tbody>
@@ -156,6 +174,13 @@ export default function VoyageVesselDetail({ vesselId }) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {isHistory && q.data.pagination?.totalPages > 1 && (
+        <div className="flex items-center justify-between mt-4">
+          <p className="text-xs text-gray-400">{q.data.pagination.total} rounds</p>
+          <Pagination page={q.data.pagination.page} totalPages={q.data.pagination.totalPages} onPageChange={onPageChange} />
         </div>
       )}
 

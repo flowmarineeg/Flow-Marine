@@ -45,6 +45,7 @@ const NAV = [
     label: 'Analytics',
     items: [
       { label: 'Reports', href: '/reports', module: 'reports' },
+      { label: 'History', href: '/history', anyOf: ['rounds', 'bookings', 'voyages'] },
       { label: 'Export',  href: '/export',  module: 'export' },
     ],
   },
@@ -86,7 +87,8 @@ export default function TopBar() {
   // Dashboard = SuperAdmin by role identity; every other module = RBAC.
   const allowed = (item) => {
     if (item.href === '/dashboard') return isSuperAdmin;
-    return item.module && !isHidden(item.module) && can(item.module, 'read');
+    const readable = (m) => !!m && !isHidden(m) && can(m, 'read');
+    return item.anyOf ? item.anyOf.some(readable) : readable(item.module);
   };
 
   const groups = NAV

@@ -8,6 +8,7 @@ import LoadingSpinner   from '@/components/ui/LoadingSpinner';
 import Button           from '@/components/ui/Button';
 import { bookingsService } from '@/services/bookings.service';
 import ManualBookingDetail from '@/modules/bookings/ManualBookingDetail';
+import { backTarget } from '@/utils/historyBack';
 
 export default function ManualBookingDetailPage({ params }) {
   const router = useRouter();
@@ -23,7 +24,7 @@ export default function ManualBookingDetailPage({ params }) {
     <PageGuard module="bookings">
       <div className="animate-fadeIn">
         <button
-          onClick={() => router.push('/bookings?tab=manual')}
+          onClick={() => router.push(backTarget('/bookings?tab=manual'))}
           className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-700 transition mb-4"
         >
           <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -37,7 +38,7 @@ export default function ManualBookingDetailPage({ params }) {
         {isError && (
           <div className="card p-8 flex flex-col items-center gap-4 text-center">
             <p className="text-sm font-semibold text-gray-700">Estimated booking not found</p>
-            <Button variant="secondary" onClick={() => router.push('/bookings?tab=manual')}>Back</Button>
+            <Button variant="secondary" onClick={() => router.push(backTarget('/bookings?tab=manual'))}>Back</Button>
           </div>
         )}
 
