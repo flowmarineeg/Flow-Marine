@@ -1,1 +1,0 @@
-Leave those 3 lint errors, do not change them. Do not start Sprint D yet, I am testing Sprint C in the browser now.

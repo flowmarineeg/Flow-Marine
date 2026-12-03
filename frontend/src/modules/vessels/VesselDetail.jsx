@@ -389,13 +389,19 @@ export default function VesselDetail({ id }) {
                 <div className="col-span-2 sm:col-span-3 overflow-x-auto">
                   <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Charter Party History</p>
                   <table className="w-full text-[12px] border-collapse">
-                    <thead><tr className="text-left text-gray-400"><th className="py-1 pr-3">C/P date</th><th className="pr-3">Delivery</th><th className="pr-3">Delivery price</th><th>Redelivery</th></tr></thead>
+                    <thead><tr className="text-left text-gray-400 whitespace-nowrap"><th className="py-1 pr-3">C/P date</th><th className="pr-3">Delivery</th><th className="pr-3">Delivery price</th><th className="pr-3">Redelivery</th><th className="pr-3">Owner</th><th className="pr-3">Daily hire</th><th className="pr-3">Contacts</th><th>PDF</th></tr></thead>
                     <tbody>
                       {[...vessel.charterHistory].reverse().map((e, i) => (
-                        <tr key={e._id} className={`border-t border-gray-100 ${i === 0 ? 'font-medium text-gray-800' : 'text-gray-600'}`}>
-                          <td className="py-1 pr-3">{e.charterPartyDate ? String(e.charterPartyDate).split('T')[0] : '—'}</td>
-                          <td className="pr-3">{String(e.deliveryDate).split('T')[0]}</td><td className="pr-3">{e.deliveryPrice ? `${e.deliveryPrice}` : '—'}</td>
-                          <td>{String(e.redeliveryDate).split('T')[0]}</td>
+                        <tr key={e._id} className={`border-t border-gray-100 align-top ${i === 0 ? 'font-medium text-gray-800' : 'text-gray-600'}`}>
+                          <td className="py-1 pr-3 whitespace-nowrap">{e.charterPartyDate ? String(e.charterPartyDate).split('T')[0] : '—'}</td>
+                          <td className="pr-3 whitespace-nowrap">{e.deliveryDate ? String(e.deliveryDate).split('T')[0] : '—'}</td><td className="pr-3">{e.deliveryPrice ? fmtMoney(e.deliveryPrice) : '—'}</td>
+                          <td className="pr-3 whitespace-nowrap">{String(e.redeliveryDate).split('T')[0]}</td>
+                          <td className="pr-3">{e.ownerName || '—'}</td>
+                          <td className="pr-3">{e.dailyHireRate ? fmtMoney(e.dailyHireRate) : '—'}</td>
+                          <td className="pr-3">{(e.ownerContacts || []).map(c => [c.name, c.phone, c.email].filter(Boolean).join(' · ')).join('; ') || '—'}</td>
+                          <td>{e.hasContractFile
+                            ? <a href={vesselsService.charterFileUrl(vessel._id, e._id)} target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:underline">{e.contractOriginalName || 'PDF'}</a>
+                            : '—'}</td>
                         </tr>
                       ))}
                     </tbody>

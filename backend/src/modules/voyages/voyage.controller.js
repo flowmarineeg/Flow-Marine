@@ -67,7 +67,15 @@ const create = async (req, res, next) => {
 const refreshPortCalls = async (req, res, next) => {
   try {
     return success(res, await voyageService.refreshPortCalls(req.params.id, req.user._id), 'Port calls refreshed');
-  } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
+  } catch (err) { if (err.status) return res.status(err.status).json({ success: false, message: err.message, ...(err.code ? { code: err.code } : {}) }); next(err); }
+};
+
+// PUT /voyages/:id/port-calls  { portCallKeys: [legKey...], portCalls?: [{legKey, eta, etd}] }  (2026-12-03)
+const setPortCalls = async (req, res, next) => {
+  try {
+    req.auditOldDoc = await voyageService.getById(req.params.id);
+    return success(res, await voyageService.setPortCalls(req.params.id, req.body.portCallKeys, req.body.portCalls, req.user._id), 'Port calls saved');
+  } catch (err) { if (err.status) return res.status(err.status).json({ success: false, message: err.message, ...(err.code ? { code: err.code } : {}) }); next(err); }
 };
 
 // PUT /voyages/:id
@@ -90,4 +98,4 @@ const remove = async (req, res, next) => {
   } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
 };
 
-module.exports = { list, vesselOverview, vesselOverviewDetail, getById, summary, getRoundRoutePorts, create, refreshPortCalls, update, remove };
+module.exports = { list, vesselOverview, vesselOverviewDetail, getById, summary, getRoundRoutePorts, create, refreshPortCalls, setPortCalls, update, remove };

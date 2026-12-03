@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { usePermission } from '@/context/PermissionContext';
 import TopBar from '@/components/layout/TopBar';
@@ -31,10 +31,16 @@ const FALLBACK_NAV = [
   { href: '/roles',           module: 'roles' },
 ];
 
+// Owner 2026-12-03 (sprints/estimate-import-fix-2026-12-03-sprint.md, D2 = Bookings pages only): the Bookings pages and
+// Voyage Details (/voyages/<id>, its bookings tables) use the full width with a small side padding; other pages keep
+// the centred 1680px column.
+const isFullWidth = (path) => /^\/bookings(\/|$)/.test(path) || /^\/voyages\/(?!vessel(\/|$))[^/]+\/?$/.test(path);
+
 export default function DashboardLayout({ children }) {
   const { isAuthenticated, isLoading, user } = useAuth();
   const { can, isHidden, permissionsLoaded } = usePermission();
   const router = useRouter();
+  const fullWidth = isFullWidth(usePathname() || '');
 
   const isSuperAdmin = user?.roleId?.isSystem === true;
 
@@ -73,7 +79,7 @@ export default function DashboardLayout({ children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', background: 'var(--surface)', overflow: 'clip' }}>
       <TopBar />
-      <main className='w-full max-w-[1680px] mx-auto p-3 sm:p-5 lg:p-6' style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+      <main className={fullWidth ? 'w-full px-2 py-3 sm:py-5 lg:py-6' : 'w-full max-w-[1680px] mx-auto p-3 sm:p-5 lg:p-6'} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {children}
       </main>
     </div>

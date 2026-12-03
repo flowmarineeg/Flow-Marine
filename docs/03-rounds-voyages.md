@@ -10,13 +10,13 @@ Modules `rounds`, `voyages`, `capacity`; utils `voyageGenerator.js`, `teuResolve
 - **Round legs** — when a Round is created the Service route's legs are **copied into the round** (`routeSnapshot.legs`, each with a stable `legKey`) and can then be edited on the round without touching the Service route.
 
 ## Schema `Round`
-`roundNumber` (unique `R000001`), `roundName`, `serviceId`, `vesselId`, `startDate < endDate`, `status`, `notes`, `voyageIds[]` (denormalised cache — reports resolve voyages via `Voyage.find({roundId})` instead).
+`roundNumber` (unique; since 2026-12-03 the code `<PREFIX>R<NNNN>` from the vessel name, e.g. `SENR0001`, see "Round code" below; older rounds `R000001`), `roundName`, `serviceId`, `vesselId`, `startDate < endDate`, `status`, `notes`, `voyageIds[]` (denormalised cache — reports resolve voyages via `Voyage.find({roundId})` instead).
 V2 financial axis (independent of `status`): `v2` (true on every new Round), `closeStatus` `Open|ReadyToClose|Closed`, `settlementMode` `Accrual|Cash`, `carryForwardMinor`, `lockVersion`, `closedAt/By`, `reopenedAt/By`, `reopenReason`.
 `routeSnapshot` = the round's **own editable legs** (`{routeId, capturedAt, legs[{sequence, legKey, countryId, cityId, portId, terminalId, agentId, portName, portCode}]}`, see "Round legs") and `lastVoyageSeq` (monotonic per-round voyage sequence, 0 at creation).
 Indexes: serviceId, vesselId, status, startDate, and the partial unique `one_active_round_per_vessel` (`vesselId` where `status:'Active'`).
 
 ## Schema `Voyage`
-`voyageNumber` (unique, **`V` + 4-digit global counter from 0001 + direction letter**: `V0001E`, `V0002W`, `V0003N`, `V0004S`; the letter comes from `direction`, which never changes), `voyageCode`, `voyageName`, `roundId`, `serviceId`, `direction` (`East|West|North|South`), `fromLegKey`/`toLegKey` (any two different legs of the round, forward or reverse), `portCalls[{legKey, portId, portName, portCode, eta, etd}]` (ports of the run in travel order, snapshot taken at creation / refresh), `polId`/`podId` (= first/last port call), `sequence` (creation order inside the round), `etd/eta/etp/atd/ata` (voyage-level: first departure / last arrival), `status`, `isManual` (always true for new voyages; kept for old data).
+`voyageNumber` (unique, **`V` + 4-digit global counter from 0001 + direction letter**: `V0001E`, `V0002W`, `V0003N`, `V0004S`; the letter comes from `direction`, which never changes), `voyageCode`, `voyageName`, `roundId`, `serviceId`, `direction` (`East|West|North|South`), `fromLegKey`/`toLegKey` (any two different legs of the round, forward or reverse), `portCalls[{legKey, portId, portName, portCode, eta, etd}]` (ports of the run in travel order, snapshot taken at creation / refresh), `customCalls` (Boolean, 2026-12-03: true when the user chose the calls instead of the plain run), `polId`/`podId` (= first/last port call), `sequence` (creation order inside the round), `etd/eta/etp/atd/ata` (voyage-level: first departure / last arrival), `status`, `isManual` (always true for new voyages; kept for old data).
 Indexes: `(roundId,sequence)`, `(roundId,status)`, `(serviceId,status,etd)`, `(status,etd)`, `isManual`.
 Display uses `getVoyageLabel(v)` (name, fallback to number). Display re-sorting (`voyageDisplayOrder.js`, frontend) is rendering-only — **never write `Voyage.sequence`** from it.
 
@@ -37,8 +37,9 @@ A Round becoming **Active** no longer touches its voyages (the old "first voyage
 | PUT | `/rounds/:id/legs` | `rounds` — replaces the round's own legs (full ordered list); returns the round + `warnings[]` |
 | PUT / DELETE | `/rounds/:id` | `rounds` |
 | GET | `/voyages` (roundId, serviceId, status[comma list], polId, podId), `/voyages/:id`, `/voyages/round-ports/:roundId` (the round's legs with `legKey`) | `voyages` |
-| POST | `/voyages` | `voyages` — adds a voyage `{roundId, direction, fromLegKey, toLegKey, voyageName, voyageCode?, etd?, eta?, etp?, atd?, ata?, portCalls?[{legKey,eta,etd}]}` |
-| POST | `/voyages/:id/refresh-port-calls` | `voyages` — rebuilds the voyage's ports from the round's current legs |
+| POST | `/voyages` | `voyages` — adds a voyage `{roundId, direction, fromLegKey, toLegKey, portCallKeys?[legKey…], voyageName, voyageCode?, etd?, eta?, etp?, atd?, ata?, portCalls?[{legKey,eta,etd}]}` |
+| POST | `/voyages/:id/refresh-port-calls` | `voyages` — rebuilds the voyage's ports from the round's current legs (409 `VOYAGE_CUSTOM_CALLS` on a customised voyage) |
+| PUT | `/voyages/:id/port-calls` | `voyages` — replaces the port-call list `{portCallKeys[], portCalls?[{legKey,eta,etd}]}` (2026-12-03, see "Custom port calls") |
 | PUT / DELETE | `/voyages/:id` | `voyages` |
 | GET | `/capacity/round/:roundId` | `rounds` |
 | GET | `/capacity/vessel/:vesselId/active` | `vessels` |
@@ -63,7 +64,16 @@ Round close / reopen / checklist: `/round-accounting/rounds/:id/*` — see below
 Returns `{round, voyages: []}`; the UI sends the user to the round page to add voyages.
 
 ## Round update
-Editable: `vesselId, startDate, endDate, status, notes, roundName`. Service cannot change.
+Editable: `vesselId, startDate, endDate, status, notes, roundName`. Service cannot change. `roundNumber` never changes (also on a vessel change); a `roundName` sent empty goes back to the round number.
+
+### Round code (2026-12-03, sprint `sprints/round-auto-number-2026-12-03-sprint.md`)
+Owner decisions: D1 the code is both `roundNumber` and the starting `roundName`; D2 one counter per prefix; D3 the name can be changed on edit, the number not; D4 existing rounds unchanged.
+- **Rule** (`rounds/roundCode.logic.js`, pure, `test/roundCode.logic.test.js`): PREFIX = the first 3 letters / digits of the vessel name after upper-case and accent removal, spaces and punctuation skipped (`SENATOR` -> `SEN`, `M.V. Al-Noor` -> `MVA`, `e2e Probe` -> `E2E`; a shorter name keeps what it has; none -> `VSL`); then `R` and a 4-digit running number (`0001`; 5 digits after 9999).
+- **Counter:** `utils/autoNumber.nextRoundCode(vesselName)`, atomic, one `counters` row per prefix (`round:SEN`), taken outside the create transaction like the old number (a failed create burns a number, a duplicate is impossible). Vessels with the same prefix share it (MSC ANNA `MSCR0001`, MSC LUNA `MSCR0002`), so a code is never repeated. The old global `round` counter is no longer used.
+- **Create:** `roundName` is not required and a sent value is ignored; the server sets `roundName = roundNumber = code`. **Edit:** the name is free text, an empty name falls back to the code.
+- **Screen:** `RoundForm.jsx` create shows a read-only "Round Code" line (`<PREFIX>R####` for the chosen vessel, `utils/roundCode.js` mirrors the prefix rule for the preview only); edit shows the number read-only and the name editable.
+- **Test-data scripts:** `seed-test-data.js` and `seed-estimate-test-data.js` rename their rounds (`TEST Round *`, `ZT Estimate Test Round`) right after create, so the lookups by name still work. Probes that create rounds leave their per-prefix counters in the test DB.
+- **Checks:** `npm test`, `scripts/audit-probes/round-code-probe.js` (10 checks, dev server + test DB, temporary vessels / rounds / counters removed).
 - Vessel change → vessel must exist and be Active, and be free of another Active round.
 - Status transitions follow the table above. **→ Active** re-runs the vessel-free check. **→ Cancelled** is refused (`409 ROUND_HAS_BOOKINGS`) while any non-Cancelled booking (Layer 1 or 2) exists on its voyages — bookings are never auto-cancelled; once none are live, the round and every voyage still `Scheduled / Departed / In Transit` become `Cancelled` in one transaction (`Arrived` / `Completed` voyages stay as history).
 - Existing rounds whose Service or Vessel is later deactivated keep working; only **new** rounds (and a vessel change) require Active.
@@ -84,16 +94,25 @@ Validated in full **before** any write: ≥ 2 legs; ids well-formed; country exi
 
 ## Creating a voyage (`voyage.service.createVoyage`)
 Input `{direction, fromLegKey, toLegKey, voyageName, voyageCode?, dates, portCalls?}` on an existing Planned/Active, not closed round.
-1. `buildPortCalls(legs, from, to)` (`voyageRun.logic.js`): both keys must exist and differ; the ports are taken in travel order, **forward (leg 1 → 4) or reverse (4 → 1)**, including every leg in between. Per-port `eta/etd` may be sent in `portCalls` (a departure earlier than the arrival at the same port is `400`).
+1. `buildPortCalls(legs, from, to)` (`voyageRun.logic.js`): both keys must exist and differ; the ports are taken in travel order, **forward (leg 1 → 4) or reverse (4 → 1)**, including every leg in between. Per-port `eta/etd` may be sent in `portCalls` (a departure earlier than the arrival at the same port is `400`). **Since 2026-12-03 an optional ordered `portCallKeys[]` replaces that plain run** with the user's own list (see "Custom port calls").
 2. `polId`/`podId` = first/last port; voyage `etd`/`eta` default to the first departure / last arrival; status is forced to `Scheduled`; `direction` must be one of East/West/North/South.
 3. Number: `nextNumber('voyage')` (atomic global counter, outside the transaction, so a failed create burns a number) + direction letter → `V0001E`. `sequence` comes from the round's monotonic `lastVoyageSeq` (so the position of a deleted voyage is never reused).
 4. One transaction inserts the voyage and pushes it to `round.voyageIds`; the capacity cache is invalidated after commit.
 Returns the voyage plus `warnings[]`: schedule warnings (below) and **overlap warnings** — another live voyage of the round has the same direction and shares legs (never an error; there is no limit on voyages per round).
 
-`POST /voyages/:id/refresh-port-calls` rebuilds `portCalls`, `polId`, `podId` from the round's *current* legs (dates carried over by `legKey`); `400` if the voyage's `fromLegKey/toLegKey` no longer exist; `409` while live (non-Cancelled) bookings (Layer 1 or 2) use the voyage, because their POL/POD were copied from it.
+`POST /voyages/:id/refresh-port-calls` rebuilds `portCalls`, `polId`, `podId` from the round's *current* legs (dates carried over by `legKey`); `400` if the voyage's `fromLegKey/toLegKey` no longer exist; `409` while live (non-Cancelled) bookings (Layer 1 or 2) use the voyage, because their POL/POD were copied from it. Refused (409 `VOYAGE_CUSTOM_CALLS`) on a customised voyage, so a chosen list is never overwritten; edit its port calls instead.
+
+## Custom port calls (2026-12-03, sprint `sprints/voyage-port-calls-2026-12-03-sprint.md`)
+Owner decisions: D1 the calls are **round legs only** (each at most once); D2 the chosen start / end legs stay the **first / last** call; D3 the list can be changed later **also with bookings**, as long as every live booking keeps its POL before its POD.
+- **Rules** (`voyageRun.logic.js`, pure, `test/voyagePortCalls.logic.test.js`): `buildCustomPortCalls(legs, from, to, keys)` (>= 2 calls, keys are legs of the round, no leg twice, first = start, last = end, no two consecutive calls at the same port), `isCustomRun` (differs from the plain run), `bookingsOffCalls` (uses the booking matcher `voyageMatch.matchRun`, honouring a booking's `polLegKey/podLegKey`), `carryCallDates`.
+- **Create:** `POST /voyages` with `portCallKeys` stores that list; `customCalls` = it differs from the plain run. Without `portCallKeys` nothing changed.
+- **Edit:** `PUT /voyages/:id/port-calls` (RBAC `voyages`, audited, round lock): 400 on a Completed / Cancelled voyage or a bad list; **409 `BOOKING_PORTS_OFF_VOYAGE`** naming the live bookings (L2 and L1, not Cancelled) that would lose their POL / POD or see them out of order; otherwise saved, kept calls keep their dates, `customCalls` recomputed, capacity cache cleared. The response `warnings[]` lists the capacity engine's `VOYAGE_OVERBOOKED` messages for this voyage (no block: the bookings already exist).
+- **Why nothing else changed:** booking matching and the per-segment capacity engine already read the voyage's own `portCalls`, so bookings, capacity, Voyage Details and reports follow the custom list.
+- **Screens:** Add Voyage (`VoyageAddForm.jsx`) shows the list as an editor (`PortCallsEditor.jsx`: ↑ / ↓, Remove, "Add a port of the round…" which inserts before the end call, ETA / ETD; first / last fixed; restarts from the plain run when start or end changes). The round's voyage list (`RoundVoyageList.jsx`) has a **Ports** action (`VoyagePortCallsForm.jsx`, not on Completed / Cancelled voyages), a **custom** chip, and hides Refresh ports on custom voyages. `utils/portCallList.js` mirrors the rules for the screens.
+- **Checks:** `npm test`, `scripts/audit-probes/voyage-port-calls-probe.js` (25 checks, dev server + test DB, temporary `ZP*` fixtures removed).
 
 ## Updating voyages
-Editable: `etd, eta, etp, atd, ata, status, voyageCode, voyageName`, and the per-port `portCalls[{legKey, eta, etd}]` dates. Direction, run, POL/POD and round never change. Calls the round-lock pre-check and invalidates the capacity cache.
+Editable: `etd, eta, etp, atd, ata, status, voyageCode, voyageName`, and the per-port `portCalls[{legKey, eta, etd}]` dates. Direction, start / end legs, POL/POD and round never change; the calls between them change only through `PUT /voyages/:id/port-calls` (2026-12-03). Calls the round-lock pre-check and invalidates the capacity cache.
 - **Errors (400):** `eta < etd`, `ata < atd`, and — when the status changes into it — `Departed` without `atd`, `Arrived` without `ata`. The rule is checked against the merged state (stored values + patch). Legacy rows already `Departed` without an `atd` can still be edited for other fields. `voyages:override` skips only the transition table, never these.
 - **Warnings (response `data.warnings[]`, still saved):** a date outside the round's `startDate`–`endDate`; `etd` earlier than the previous voyage's `eta`. Dates are never rewritten.
 

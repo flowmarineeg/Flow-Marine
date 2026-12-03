@@ -37,6 +37,10 @@ const assertNoDependents = async (what, id, specs, opts = {}) => {
 
 // Declarative table (proposal §9.2).
 const DEPENDENTS = {
+  // master data 2026-12-03: a bunker category cannot be deleted while it has items; nothing references an item yet
+  // (add bunker expenses / ROB here when they arrive)
+  bunkerCategory: [{ model: 'BunkerType', field: 'categoryId', label: 'bunker items' }],
+  bunkerType: [],
   partner: [
     { model: 'VesselPartner',    field: 'partnerId', label: 'vessel share rows' },
     { model: 'JournalEntryLine', field: 'partnerId', label: 'ledger lines' },

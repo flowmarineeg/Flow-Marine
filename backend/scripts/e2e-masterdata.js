@@ -301,8 +301,9 @@ const list = (r) => (Array.isArray(r.data) ? r.data : r.data?.items || r.data?.d
 
   // ── master data update 2 (2026-10-27) ─────────────────────────────────────────
   section('Vessels: owner contacts, charter-party history with prices');
-  const cp1 = { charterPartyDate: '2025-01-01', deliveryDate: '2025-01-10', deliveryPrice: 12000.5, redeliveryDate: '2025-12-31' };
-  const hv = await admin.put(`/vessels/${tc.data?._id}`, { ownerContacts: [{ name: 'Capt A', title: 'Owner rep', phone: '+20100', email: 'a@owner.co' }], charterHistory: [cp1] });
+  // 2026-12-03: for a chartered vessel the contacts live in the C/P entry and the vessel shows the newest entry's
+  const cp1 = { charterPartyDate: '2025-01-01', deliveryDate: '2025-01-10', deliveryPrice: 12000.5, redeliveryDate: '2025-12-31', ownerContacts: [{ name: 'Capt A', title: 'Owner rep', phone: '+20100', email: 'a@owner.co' }] };
+  const hv = await admin.put(`/vessels/${tc.data?._id}`, { charterHistory: [cp1] });
   check('owner contacts + first charter entry saved', hv.status === 200 && hv.data?.ownerContacts?.length === 1 && hv.data?.charterHistory?.length === 1, brief(hv));
   check('prices stored as minor units, returned as decimals', hv.data?.charterHistory?.[0]?.deliveryPriceMinor === 1200050 && hv.data?.charterHistory?.[0]?.deliveryPrice === '12000.50', JSON.stringify(hv.data?.charterHistory?.[0]));
   check('latest entry drives charterStartDate/charterEndDate', String(hv.data?.charterStartDate).startsWith('2025-01-10') && String(hv.data?.charterEndDate).startsWith('2025-12-31'));

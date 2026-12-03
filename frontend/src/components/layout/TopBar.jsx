@@ -38,6 +38,7 @@ const NAV = [
       { label: 'Locations',         href: '/locations',       module: 'locations' },
       { label: 'Container types',   href: '/container-types', module: 'containerTypes' },
       { label: 'Expense types',     href: '/expense-types',   module: 'expenseTypes' },
+      { label: 'Bunkers',           href: '/bunkers',         module: 'bunkers' },
       { label: 'Invoice services',  href: '/services',        module: 'invoiceServices' },
     ],
   },

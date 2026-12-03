@@ -41,7 +41,7 @@ test('charter history: decimals to minor units, ordering and bad data', () => {
   const [e] = L.prepareCharterHistory([{ charterPartyDate: '2026-01-01', deliveryDate: '2026-02-01', deliveryPrice: '12000.5', redeliveryDate: '2027-02-01' }]);
   assert.equal(e.deliveryPriceMinor, 1200050);
   assert.equal(L.presentCharterEntry(e).deliveryPrice, '12000.50');
-  assert.throws(() => L.prepareCharterHistory([{ deliveryDate: '2026-02-01' }]), /dates are required/);
+  assert.throws(() => L.prepareCharterHistory([{ deliveryDate: '2026-02-01' }]), /redelivery date is required/); // delivery optional since 2026-12-03
   assert.throws(() => L.prepareCharterHistory([{ deliveryDate: '2026-02-01', redeliveryDate: '2026-01-01' }]), /after delivery/);
   assert.throws(() => L.prepareCharterHistory([{ deliveryDate: '2026-01-01', redeliveryDate: '2026-02-01', deliveryPrice: 'abc' }]), /valid amount/);
   assert.deepEqual(L.prepareCharterHistory(undefined), []);

@@ -13,6 +13,7 @@ import FormPage        from '@/components/ui/FormPage';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import VoyageEditForm from '@/modules/voyages/VoyageEditForm';
 import VoyageAddForm  from '@/modules/voyages/VoyageAddForm';
+import VoyagePortCallsForm from '@/modules/voyages/VoyagePortCallsForm';
 
 const fmt = (d) =>
   d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : null;
@@ -55,6 +56,7 @@ export default function RoundVoyageList({ roundId, round }) {
   const [editTarget,   setEditTarget]   = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [addOpen,      setAddOpen]      = useState(false);
+  const [portsTarget,  setPortsTarget]  = useState(null); // edit the port-call list (2026-12-03)
 
   // Load voyages for this round
   const { data: voyages = [], isLoading } = useQuery({
@@ -234,6 +236,9 @@ export default function RoundVoyageList({ roundId, round }) {
                       <>
                         {routeLegs.find(l => l.legKey === v.fromLegKey)?.sequence ?? '?'} → {routeLegs.find(l => l.legKey === v.toLegKey)?.sequence ?? '?'}
                         <span className="text-gray-300"> · {(v.portCalls || []).length} ports</span>
+                        {v.customCalls && (
+                          <span className="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700" title={(v.portCalls || []).map(c => c.portName || c.portCode).join(' → ')}>custom</span>
+                        )}
                         {outOfSync(v, routeLegs) && (
                           <span className="ml-1.5 text-amber-600 font-semibold" title="The round legs were edited; this voyage still has its original ports">⚠ legs changed</span>
                         )}
@@ -266,7 +271,16 @@ export default function RoundVoyageList({ roundId, round }) {
                           Edit
                         </button>
                       )}
-                      {can('voyages', 'update') && v.fromLegKey && outOfSync(v, routeLegs) && (
+                      {can('voyages', 'update') && v.fromLegKey && !['Completed', 'Cancelled'].includes(v.status) && (
+                        <button
+                          onClick={() => setPortsTarget(v)}
+                          className="text-xs font-medium text-teal-600 hover:text-teal-800 transition"
+                          title="Add, remove or reorder this voyage's port calls"
+                        >
+                          Ports
+                        </button>
+                      )}
+                      {can('voyages', 'update') && v.fromLegKey && !v.customCalls && outOfSync(v, routeLegs) && (
                         <button
                           onClick={() => refreshMutation.mutate(v._id)}
                           disabled={refreshMutation.isPending}
@@ -308,6 +322,26 @@ export default function RoundVoyageList({ roundId, round }) {
               qc.invalidateQueries(['round', roundId]);
             }}
             onCancel={() => setAddOpen(false)}
+          />
+        )}
+      </FormPage>
+
+      {/* ── Edit port calls (2026-12-03) ─────────────────────────────────── */}
+      <FormPage
+        open={!!portsTarget}
+        onClose={() => setPortsTarget(null)}
+        title={`Port calls — ${getVoyageLabel(portsTarget) || ''}`}
+        size="lg"
+      >
+        {portsTarget && (
+          <VoyagePortCallsForm
+            voyage={portsTarget}
+            onSuccess={() => {
+              setPortsTarget(null);
+              qc.invalidateQueries(['round-voyages', roundId]);
+              qc.invalidateQueries(['voyages']);
+            }}
+            onCancel={() => setPortsTarget(null)}
           />
         )}
       </FormPage>

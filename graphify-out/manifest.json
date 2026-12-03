@@ -1,8 +1,8 @@
 {
   "backend/package.json": {
-    "mtime": 1793102119.9728496,
-    "seen": 1794335275.0728219,
-    "ast_hash": "bb8bf4a9bdeb9b6eaaa18a4f34e1c603",
+    "mtime": 1796260591.1941826,
+    "seen": 1796264171.202028,
+    "ast_hash": "ac1461dd9c244f2e66e3a603419f2ec8",
     "semantic_hash": ""
   },
   "backend/scripts/audit-probes/bookings-probe.js": {
@@ -30,15 +30,15 @@
     "semantic_hash": ""
   },
   "backend/scripts/e2e-masterdata.js": {
-    "mtime": 1795049372.0113976,
-    "seen": 1795057067.4505641,
-    "ast_hash": "15165db69f1e83124174ebe164379cdb",
+    "mtime": 1796260726.6892128,
+    "seen": 1796264171.2020738,
+    "ast_hash": "5b457e7b066c3a86e593c27974828d2f",
     "semantic_hash": ""
   },
   "backend/src/config/constants.js": {
-    "mtime": 1794092946.453432,
-    "seen": 1794335275.0728402,
-    "ast_hash": "2104bd7adb2d1acf841becbd05f16a46",
+    "mtime": 1796259465.0790827,
+    "seen": 1796264171.202077,
+    "ast_hash": "6b1bc7f7be7639ae80cab03ca428862b",
     "semantic_hash": ""
   },
   "backend/src/config/db.js": {
@@ -96,15 +96,15 @@
     "semantic_hash": ""
   },
   "backend/src/config/seed-test-data.js": {
-    "mtime": 1794325737.9798899,
-    "seen": 1794335275.072854,
-    "ast_hash": "0c766fac72cf0f712f5d9f527549a68b",
+    "mtime": 1796261449.5839036,
+    "seen": 1796264171.2021043,
+    "ast_hash": "c1aac2ce126308291431f2f989047791",
     "semantic_hash": ""
   },
   "backend/src/config/seed.js": {
-    "mtime": 1793101897.4833376,
-    "seen": 1794335275.0728552,
-    "ast_hash": "f7647e2727d8306cff79807daa0cc6ad",
+    "mtime": 1796259465.081105,
+    "seen": 1796264171.2021058,
+    "ast_hash": "2b270d084f21873492efb9761ef73d39",
     "semantic_hash": ""
   },
   "backend/src/middleware/auditLogger.js": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/booking.controller.js": {
-    "mtime": 1795098513.072234,
-    "seen": 1795108975.5098517,
-    "ast_hash": "e305778f786230f12fa698ee96ccccd6",
+    "mtime": 1796257381.2035244,
+    "seen": 1796264171.2021656,
+    "ast_hash": "390ac69db725557149b0bf612499accb",
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/booking.model.js": {
@@ -318,15 +318,15 @@
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/booking.routes.js": {
-    "mtime": 1795098512.6711686,
-    "seen": 1795108975.5098572,
-    "ast_hash": "bda98eea504fbcd0946880fe5ac59e86",
+    "mtime": 1796257381.2040448,
+    "seen": 1796264171.2021685,
+    "ast_hash": "070dc4b42d7d45363311ac31660ade3f",
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/booking.service.js": {
-    "mtime": 1795098599.4349937,
-    "seen": 1795108975.5098596,
-    "ast_hash": "696ec03e27f400f61823aabe21aaa8e8",
+    "mtime": 1795626079.8801618,
+    "seen": 1796264171.2021701,
+    "ast_hash": "ebeb41f1d69f01d3960e096c954e7d10",
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/booking.validation.js": {
@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/manualBooking.controller.js": {
-    "mtime": 1795098513.1712482,
-    "seen": 1795108975.5098953,
-    "ast_hash": "f7c8dc1274d05d2232904e665ce9eaa8",
+    "mtime": 1795626079.881163,
+    "seen": 1796264171.202197,
+    "ast_hash": "1307c8999eb4160523009139232c0fe3",
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/manualBooking.model.js": {
@@ -378,9 +378,9 @@
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/manualBooking.service.js": {
-    "mtime": 1795098599.4349937,
-    "seen": 1795108975.509901,
-    "ast_hash": "318ef389680fab15df44c533a3c73918",
+    "mtime": 1796223664.0171995,
+    "seen": 1796264171.2022002,
+    "ast_hash": "c2f609accce6b91235acd4b3e032b3c3",
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/manualBooking.validation.js": {
@@ -600,9 +600,9 @@
     "semantic_hash": ""
   },
   "backend/src/modules/export/export.service.js": {
-    "mtime": 1792563938.4488118,
-    "seen": 1794335275.0729644,
-    "ast_hash": "732a867f210d88d344d6e684a3336ce5",
+    "mtime": 1795626079.882164,
+    "seen": 1796264171.2022727,
+    "ast_hash": "9f7390330e54d55e4fe201f6883f5699",
     "semantic_hash": ""
   },
   "backend/src/modules/invoiceServices/invoiceService.model.js": {
@@ -882,9 +882,9 @@
     "semantic_hash": ""
   },
   "backend/src/modules/rounds/round.controller.js": {
-    "mtime": 1794093010.2745688,
-    "seen": 1794335275.073023,
-    "ast_hash": "c48b1d981ba7fe4a91bf240a378f8497",
+    "mtime": 1795622465.3919604,
+    "seen": 1796264171.2023556,
+    "ast_hash": "0737950d7025c6410a9b3b982a24a013",
     "semantic_hash": ""
   },
   "backend/src/modules/rounds/round.logic.js": {
@@ -906,15 +906,15 @@
     "semantic_hash": ""
   },
   "backend/src/modules/rounds/round.service.js": {
-    "mtime": 1795098800.861316,
-    "seen": 1795108975.510179,
-    "ast_hash": "73ea1995aeef24349e7302c75f107f94",
+    "mtime": 1796261427.0701663,
+    "seen": 1796264171.202362,
+    "ast_hash": "74e6cda9e724237e9396e28dff673503",
     "semantic_hash": ""
   },
   "backend/src/modules/rounds/round.validation.js": {
-    "mtime": 1794093010.3149097,
-    "seen": 1794335275.0730293,
-    "ast_hash": "7563f4a0d822fbe953e0d90beba818d3",
+    "mtime": 1796261427.0711663,
+    "seen": 1796264171.2023637,
+    "ast_hash": "7ee578aa642a43f67a6a797921ac3467",
     "semantic_hash": ""
   },
   "backend/src/modules/rounds/roundLock.js": {
@@ -1056,39 +1056,39 @@
     "semantic_hash": ""
   },
   "backend/src/modules/vessels/vessel.logic.js": {
-    "mtime": 1793104503.119712,
-    "seen": 1794335275.0730605,
-    "ast_hash": "a4408dada9f048a00cfe3e4d3195fb2f",
+    "mtime": 1796260536.2646785,
+    "seen": 1796264171.2024062,
+    "ast_hash": "154150ad4f50f11d20ecb9619a971e5c",
     "semantic_hash": ""
   },
   "backend/src/modules/vessels/vessel.model.js": {
-    "mtime": 1793104503.1207407,
-    "seen": 1794335275.073062,
-    "ast_hash": "2cf98729fb0a37e9ce0fd3efd6601036",
+    "mtime": 1796260541.8182538,
+    "seen": 1796264171.2024076,
+    "ast_hash": "f59fbb5e78f8cfee317df2d601f925d5",
     "semantic_hash": ""
   },
   "backend/src/modules/vessels/vessel.routes.js": {
-    "mtime": 1793093468.743707,
-    "seen": 1794335275.0730631,
-    "ast_hash": "34c7e1aca0728740f177bcf19f4cc883",
+    "mtime": 1796260576.2909591,
+    "seen": 1796264171.202409,
+    "ast_hash": "767284bc38fb4868871dd72f4a774e9b",
     "semantic_hash": ""
   },
   "backend/src/modules/vessels/vessel.service.js": {
-    "mtime": 1793102096.00959,
-    "seen": 1794335275.0730648,
-    "ast_hash": "439e9f6b0ca5a5bbd26d7c3accedd6e9",
+    "mtime": 1796260566.0142088,
+    "seen": 1796264171.2024105,
+    "ast_hash": "8b7891899c67e53690dfa49f4d150f7e",
     "semantic_hash": ""
   },
   "backend/src/modules/vessels/vessel.validation.js": {
-    "mtime": 1793104503.1207407,
-    "seen": 1794335275.0730658,
-    "ast_hash": "8b4cf65bcd3147e06991c30f44018565",
+    "mtime": 1796260576.0432124,
+    "seen": 1796264171.202412,
+    "ast_hash": "a843f04044fcd8363cfd7099653f83a0",
     "semantic_hash": ""
   },
   "backend/src/modules/voyages/voyage.controller.js": {
-    "mtime": 1795055694.0303187,
-    "seen": 1795057067.4508545,
-    "ast_hash": "9c9613614c71f1f2ff144769cd7110b4",
+    "mtime": 1796263183.5384967,
+    "seen": 1796264171.202416,
+    "ast_hash": "0b6b9d903294ffed81fbf92d339e5b7d",
     "semantic_hash": ""
   },
   "backend/src/modules/voyages/voyage.logic.js": {
@@ -1098,39 +1098,39 @@
     "semantic_hash": ""
   },
   "backend/src/modules/voyages/voyage.model.js": {
-    "mtime": 1794092956.454516,
-    "seen": 1794335275.0730696,
-    "ast_hash": "dd044fadcf8f08d1ba0ca71b0e3ba488",
+    "mtime": 1796263174.8070526,
+    "seen": 1796264171.202419,
+    "ast_hash": "96158d11f82b39e6272576d916624512",
     "semantic_hash": ""
   },
   "backend/src/modules/voyages/voyage.routes.js": {
-    "mtime": 1795055694.031317,
-    "seen": 1795057067.4508593,
-    "ast_hash": "8344449d6ebd6e99dbb59324284cc35a",
+    "mtime": 1796263174.8590941,
+    "seen": 1796264171.2024202,
+    "ast_hash": "e474c0a8922528e40627f578fa1f6c49",
     "semantic_hash": ""
   },
   "backend/src/modules/voyages/voyage.service.js": {
-    "mtime": 1795055693.9457848,
-    "seen": 1795057067.4508605,
-    "ast_hash": "371e960194641fa1db5738eb2dd717b5",
+    "mtime": 1796263174.8070526,
+    "seen": 1796264171.2024214,
+    "ast_hash": "4c515ac99250e4f433183ae57a142557",
     "semantic_hash": ""
   },
   "backend/src/modules/voyages/voyage.validation.js": {
-    "mtime": 1794093078.8556254,
-    "seen": 1794335275.0730734,
-    "ast_hash": "69d4d9c9147ded1e7afbf193f4ffae17",
+    "mtime": 1796263174.8070526,
+    "seen": 1796264171.202423,
+    "ast_hash": "96d632dc47c3e9086e862fc9c304a705",
     "semantic_hash": ""
   },
   "backend/src/modules/voyages/voyageRun.logic.js": {
-    "mtime": 1795098250.1824794,
-    "seen": 1795108975.5102885,
-    "ast_hash": "13f59fc8caa75774b34140866a9da1a7",
+    "mtime": 1796263142.328408,
+    "seen": 1796264171.2024245,
+    "ast_hash": "8a1d8c7be9be1172320f000fbfd37d43",
     "semantic_hash": ""
   },
   "backend/src/server.js": {
-    "mtime": 1793101991.400701,
-    "seen": 1794335275.073076,
-    "ast_hash": "f8869b013c992f3f6837cd2744b7f9e8",
+    "mtime": 1796259465.0790827,
+    "seen": 1796264171.2024298,
+    "ast_hash": "b6c187584b21fc07c6827389208de399",
     "semantic_hash": ""
   },
   "backend/src/utils/AppError.js": {
@@ -1140,9 +1140,9 @@
     "semantic_hash": ""
   },
   "backend/src/utils/autoNumber.js": {
-    "mtime": 1794092946.4544635,
-    "seen": 1794335275.0730786,
-    "ast_hash": "782ed45936b869eecf8227ccf0acc589",
+    "mtime": 1796261426.5383244,
+    "seen": 1796264171.202433,
+    "ast_hash": "446c06cf8dcbdb6779924ce0b95ef1aa",
     "semantic_hash": ""
   },
   "backend/src/utils/bankAccounts.js": {
@@ -1158,9 +1158,9 @@
     "semantic_hash": ""
   },
   "backend/src/utils/dependents.js": {
-    "mtime": 1795046462.3335054,
-    "seen": 1795057067.450876,
-    "ast_hash": "483856ac4384b9637ff3b646f265724f",
+    "mtime": 1796259465.0800867,
+    "seen": 1796264171.2024374,
+    "ast_hash": "60acfd6423f2fa585601fc96cae949ad",
     "semantic_hash": ""
   },
   "backend/src/utils/escapeRegex.js": {
@@ -1284,9 +1284,9 @@
     "semantic_hash": ""
   },
   "backend/test/masterData2.test.js": {
-    "mtime": 1795048424.1033485,
-    "seen": 1795057067.450913,
-    "ast_hash": "76618613524d4881b4ac576c67dd12a0",
+    "mtime": 1796260591.1941826,
+    "seen": 1796264171.2024918,
+    "ast_hash": "a6166a39f527fac9a6444564dfcb206a",
     "semantic_hash": ""
   },
   "backend/test/masterValidators.test.js": {
@@ -1320,9 +1320,9 @@
     "semantic_hash": ""
   },
   "backend/test/vessel.logic.test.js": {
-    "mtime": 1792936924.3439734,
-    "seen": 1794335275.0731168,
-    "ast_hash": "0101ba7135eef8bc150b953734d9a6a4",
+    "mtime": 1796260601.7579744,
+    "seen": 1796264171.2025108,
+    "ast_hash": "a939af5b77ee3f6dba90db655d6b6c17",
     "semantic_hash": ""
   },
   "backend/test/vessel.model.test.js": {
@@ -1446,9 +1446,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/bookings/[id]/page.jsx": {
-    "mtime": 1784073727.0728347,
-    "seen": 1794335275.073144,
-    "ast_hash": "4f0e7308bb9dfd666366e27170200611",
+    "mtime": 1795627913.019515,
+    "seen": 1796264171.2025542,
+    "ast_hash": "075221fec0937c07b325c33ad9355f99",
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/bookings/import/page.jsx": {
@@ -1458,9 +1458,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/bookings/manual/[id]/page.jsx": {
-    "mtime": 1785181633.3662302,
-    "seen": 1794335275.0731466,
-    "ast_hash": "3bc5bbc9f5d995d6f03a4acf33107981",
+    "mtime": 1795627913.019515,
+    "seen": 1796264171.2025588,
+    "ast_hash": "398bf553f68a4197b6b4b2365e91223b",
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/bookings/new-manual/page.jsx": {
@@ -1470,9 +1470,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/bookings/page.jsx": {
-    "mtime": 1784073675.8605106,
-    "seen": 1794335275.0731492,
-    "ast_hash": "e62b06965271af8f4a163ddb6be66cc0",
+    "mtime": 1795446369.131836,
+    "seen": 1796264171.202562,
+    "ast_hash": "5dfe65bf3f15346c10f0c25236cb7534",
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/container-types/page.jsx": {
@@ -1548,9 +1548,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/layout.jsx": {
-    "mtime": 1794927226.279951,
-    "seen": 1794928763.275674,
-    "ast_hash": "9c7576c4febec045a60676558ade7094",
+    "mtime": 1796256535.7520394,
+    "seen": 1796264171.2025871,
+    "ast_hash": "26889ea53a506221cbe0619cd16a9264",
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/locations/page.jsx": {
@@ -1698,9 +1698,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/voyages/page.jsx": {
-    "mtime": 1784073673.386038,
-    "seen": 1794335275.0731978,
-    "ast_hash": "b9f087be50516c6c9ed7f5f758aa25de",
+    "mtime": 1795445029.9087257,
+    "seen": 1796264171.20263,
+    "ast_hash": "6ada14cf21c7d26255c84e8b02b52730",
     "semantic_hash": ""
   },
   "frontend/src/app/error.jsx": {
@@ -1950,9 +1950,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/agents/AgentForm.jsx": {
-    "mtime": 1795049248.0046546,
-    "seen": 1795057067.4511032,
-    "ast_hash": "74b60bddd5c4fb8b9e26b0f9e4cbdb04",
+    "mtime": 1796258958.1539052,
+    "seen": 1796264171.2027152,
+    "ast_hash": "b28cbc1763b787758dc348de7f109f2a",
     "semantic_hash": ""
   },
   "frontend/src/modules/agents/AgentList.jsx": {
@@ -1968,9 +1968,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/auditLogs/AuditLogDetail.jsx": {
-    "mtime": 1793102198.3557582,
-    "seen": 1794335275.0732574,
-    "ast_hash": "b85660425f7012f0b6fe114a272acc2e",
+    "mtime": 1796259760.8247483,
+    "seen": 1796264171.2027202,
+    "ast_hash": "9ca52167a18fdcc909725a46465c0542",
     "semantic_hash": ""
   },
   "frontend/src/modules/auditLogs/AuditLogList.jsx": {
@@ -1980,9 +1980,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/BookingDetailCard.jsx": {
-    "mtime": 1794927226.296625,
-    "seen": 1794928763.275807,
-    "ast_hash": "9079c2a18523fa6200a8db50fa0a7363",
+    "mtime": 1795627913.019515,
+    "seen": 1796264171.2027235,
+    "ast_hash": "6d3464d630567ac16575ce8f403c431f",
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/BookingForm.jsx": {
@@ -1998,9 +1998,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/BookingList.jsx": {
-    "mtime": 1795098697.1001172,
-    "seen": 1795108975.5107925,
-    "ast_hash": "86150cd141dc38af533085176e4749e0",
+    "mtime": 1796257869.0714781,
+    "seen": 1796264171.202729,
+    "ast_hash": "0ba5a68e7d5d14b2723000b7a2bba5bf",
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/DischargeListExportModal.jsx": {
@@ -2010,15 +2010,15 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/ManualBookingDetail.jsx": {
-    "mtime": 1794927226.296625,
-    "seen": 1794928763.2758157,
-    "ast_hash": "6704b63f10462f85c18f84395c91e619",
+    "mtime": 1795627913.019515,
+    "seen": 1796264171.2027397,
+    "ast_hash": "d0b181d5e8703e02b4c55cf1e4affbf8",
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/ManualBookingForm.jsx": {
-    "mtime": 1795095247.6973832,
-    "seen": 1795108975.5108073,
-    "ast_hash": "ac1e3df61dc860a0a943d599f5d8e10d",
+    "mtime": 1796252161.841536,
+    "seen": 1796264171.2027416,
+    "ast_hash": "680417b2d32a087371006f573ce100a7",
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/RoundRoutePicker.jsx": {
@@ -2316,9 +2316,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/roles/PermissionMatrix.jsx": {
-    "mtime": 1795098964.685545,
-    "seen": 1795108975.510962,
-    "ast_hash": "b94fea21952bd3b866688bc4b5b4f686",
+    "mtime": 1796259765.1734526,
+    "seen": 1796264171.2028315,
+    "ast_hash": "81dd5e3f5a58c4f1396e17b9930796f8",
     "semantic_hash": ""
   },
   "frontend/src/modules/roles/RoleList.jsx": {
@@ -2334,15 +2334,15 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/rounds/RoundDetail.jsx": {
-    "mtime": 1794927226.3133497,
-    "seen": 1794928763.2759085,
-    "ast_hash": "b93a2aee5f1b9f6d7a896fda85dcad70",
+    "mtime": 1795627912.7817876,
+    "seen": 1796264171.2028365,
+    "ast_hash": "5fcb87a871cd94d16ed428b7dc535a57",
     "semantic_hash": ""
   },
   "frontend/src/modules/rounds/RoundForm.jsx": {
-    "mtime": 1795096970.6848228,
-    "seen": 1795108975.5109742,
-    "ast_hash": "5b2b8ed1075b0672ce513b9b8c49843f",
+    "mtime": 1796262124.5981348,
+    "seen": 1796264171.202838,
+    "ast_hash": "bcef563af9c9b12026b6ef48dc251ef9",
     "semantic_hash": ""
   },
   "frontend/src/modules/rounds/RoundLegsPanel.jsx": {
@@ -2352,15 +2352,15 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/rounds/RoundList.jsx": {
-    "mtime": 1794927226.3133497,
-    "seen": 1794928763.2759135,
-    "ast_hash": "af4ce86f84e59b9952ffaa3c2287ce72",
+    "mtime": 1795627913.019515,
+    "seen": 1796264171.202841,
+    "ast_hash": "8703351cc82ea989e6729e055e1a51c2",
     "semantic_hash": ""
   },
   "frontend/src/modules/rounds/RoundVoyageList.jsx": {
-    "mtime": 1795096970.6848228,
-    "seen": 1795108975.5109835,
-    "ast_hash": "e45d86effac0eaa0c095b3c0f8a8c8fb",
+    "mtime": 1796263889.8798456,
+    "seen": 1796264171.2028427,
+    "ast_hash": "52539beff2fd92c9366fea6145293d58",
     "semantic_hash": ""
   },
   "frontend/src/modules/services/RouteEditor.jsx": {
@@ -2430,15 +2430,15 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/vessels/VesselDetail.jsx": {
-    "mtime": 1795096970.667822,
-    "seen": 1795108975.511019,
-    "ast_hash": "40b5b0c1e261e020211319b662d2defc",
+    "mtime": 1796260953.0841231,
+    "seen": 1796264171.202862,
+    "ast_hash": "c10e02a4b04faae4c13fa49dc1a4e229",
     "semantic_hash": ""
   },
   "frontend/src/modules/vessels/VesselForm.jsx": {
-    "mtime": 1793104503.1196306,
-    "seen": 1794335275.073375,
-    "ast_hash": "d20968e8c19598efe5228f504709e966",
+    "mtime": 1796260932.9210165,
+    "seen": 1796264171.202864,
+    "ast_hash": "ae2efc35285535141590821d8a199f4c",
     "semantic_hash": ""
   },
   "frontend/src/modules/vessels/VesselList.jsx": {
@@ -2466,9 +2466,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/vessels/components/CharterHistory.jsx": {
-    "mtime": 1793104503.1181245,
-    "seen": 1794335275.0733817,
-    "ast_hash": "0a7ede0444a40a3f7bca0741fcd51b07",
+    "mtime": 1796260901.9689238,
+    "seen": 1796264171.2028716,
+    "ast_hash": "b0e542498fcabd89672c2bc9f249656b",
     "semantic_hash": ""
   },
   "frontend/src/modules/vessels/components/JvMatrix.jsx": {
@@ -2484,9 +2484,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/voyages/VoyageAddForm.jsx": {
-    "mtime": 1794093862.025338,
-    "seen": 1794335275.0733855,
-    "ast_hash": "95cd57b235ed71f0abc2e52ed04b7a26",
+    "mtime": 1796263860.6865036,
+    "seen": 1796264171.2028782,
+    "ast_hash": "b76f8e5598223fde093ae0bcdbdab244",
     "semantic_hash": ""
   },
   "frontend/src/modules/voyages/VoyageEditForm.jsx": {
@@ -2496,9 +2496,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/voyages/VoyageList.jsx": {
-    "mtime": 1795094289.3048866,
-    "seen": 1795108975.5110605,
-    "ast_hash": "ad39fa13d4591fe1e91dc7531bcecb3d",
+    "mtime": 1795445038.7055898,
+    "seen": 1796264171.2028863,
+    "ast_hash": "a6b35afe02b775f412f7e23fa097da90",
     "semantic_hash": ""
   },
   "frontend/src/services/accounting.service.js": {
@@ -2538,9 +2538,9 @@
     "semantic_hash": ""
   },
   "frontend/src/services/bookings.service.js": {
-    "mtime": 1795051283.6200628,
-    "seen": 1795057067.4512606,
-    "ast_hash": "948e0051113526426d2d8890018bc697",
+    "mtime": 1796257794.8952675,
+    "seen": 1796264171.2029073,
+    "ast_hash": "0078686764d370c123f4d97dd7aef2fb",
     "semantic_hash": ""
   },
   "frontend/src/services/capacity.service.js": {
@@ -2658,15 +2658,15 @@
     "semantic_hash": ""
   },
   "frontend/src/services/vessels.service.js": {
-    "mtime": 1792937818.5766997,
-    "seen": 1794335275.0734239,
-    "ast_hash": "2e0257a185189ec7a3f94eab172cb3ae",
+    "mtime": 1796260905.8063426,
+    "seen": 1796264171.2029421,
+    "ast_hash": "289a865c2571e08820de8b24b0ad0426",
     "semantic_hash": ""
   },
   "frontend/src/services/voyages.service.js": {
-    "mtime": 1795094209.948738,
-    "seen": 1795108975.5111527,
-    "ast_hash": "259c3dd24cec474cd916fe8c9a115d09",
+    "mtime": 1796263882.6960447,
+    "seen": 1796264171.2029438,
+    "ast_hash": "401a3045e53af3a7760bf15fb7439937",
     "semantic_hash": ""
   },
   "frontend/src/utils/constants.js": {
@@ -2718,9 +2718,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1795108930.923193,
-    "seen": 1795108975.5111823,
-    "ast_hash": "277c0439eeacfe63b49831956220347c",
+    "mtime": 1796264137.844658,
+    "seen": 1796264171.2029662,
+    "ast_hash": "80ea7be40b217c754ec99988d4552807",
     "semantic_hash": ""
   },
   "README.md": {
@@ -2730,33 +2730,33 @@
     "semantic_hash": ""
   },
   "docs/00-architecture.md": {
-    "mtime": 1793644342.4867399,
-    "seen": 1794335275.0734396,
-    "ast_hash": "a40c06081f585ffb580d01a5cad6b659",
+    "mtime": 1796262512.5508301,
+    "seen": 1796264171.2029693,
+    "ast_hash": "285365513ea15cb647ece2d73f4f105f",
     "semantic_hash": ""
   },
   "docs/01-master-data.md": {
-    "mtime": 1795097237.4351277,
-    "seen": 1795108975.5111914,
-    "ast_hash": "033659c4efbab4076cbf3f17c4b2f06b",
+    "mtime": 1796259976.348886,
+    "seen": 1796264171.2029712,
+    "ast_hash": "ce905d7b6a29d7b73affcd891299c5b0",
     "semantic_hash": ""
   },
   "docs/02-vessels.md": {
-    "mtime": 1793104503.1207407,
-    "seen": 1794335275.073442,
-    "ast_hash": "25e4c9235efeb51b50c05c6b3c9d7bef",
+    "mtime": 1796261085.5110714,
+    "seen": 1796264171.2029727,
+    "ast_hash": "18a63f4bd1ac6a4c37af2b1c4c7ff8f5",
     "semantic_hash": ""
   },
   "docs/03-rounds-voyages.md": {
-    "mtime": 1795099609.1564422,
-    "seen": 1795108975.5111969,
-    "ast_hash": "f0c07f6b0989aca5cfebeaf633c927fa",
+    "mtime": 1796264064.6212714,
+    "seen": 1796264171.2029743,
+    "ast_hash": "2480622db5687e7decc66ba8bc3d94d9",
     "semantic_hash": ""
   },
   "docs/04-bookings.md": {
-    "mtime": 1795099609.1262581,
-    "seen": 1795108975.5111995,
-    "ast_hash": "4071e7935a63df96a9414bb9126172cd",
+    "mtime": 1796264064.6212714,
+    "seen": 1796264171.2029755,
+    "ast_hash": "9df577da829fd4836a7cea9702b24b0e",
     "semantic_hash": ""
   },
   "docs/05-expenses.md": {
@@ -2784,15 +2784,15 @@
     "semantic_hash": ""
   },
   "docs/09-export.md": {
-    "mtime": 1794327153.1937099,
-    "seen": 1794335275.0734508,
-    "ast_hash": "041468b50a69734568b3add0e1d3907c",
+    "mtime": 1796258092.2155607,
+    "seen": 1796264171.2029853,
+    "ast_hash": "ee8fd78c699640035c4ff790dd853664",
     "semantic_hash": ""
   },
   "docs/10-users-roles-rbac.md": {
-    "mtime": 1794327153.1925328,
-    "seen": 1794335275.073452,
-    "ast_hash": "8854fa0a820b86c4a72304b7f15598dc",
+    "mtime": 1796259976.348939,
+    "seen": 1796264171.2029867,
+    "ast_hash": "a487c574c76355c303767908239350b3",
     "semantic_hash": ""
   },
   "docs/11-accounting.md": {
@@ -2802,9 +2802,9 @@
     "semantic_hash": ""
   },
   "docs/README.md": {
-    "mtime": 1793480223.4486418,
-    "seen": 1794335275.0734549,
-    "ast_hash": "2bb6ae79b421096782069980e4df086b",
+    "mtime": 1796261099.801611,
+    "seen": 1796264171.20299,
+    "ast_hash": "97ac9f2d0063f087615c37a2820f531e",
     "semantic_hash": ""
   },
   "docs/archive/2026-10-24/01-project-overview.md": {
@@ -3030,15 +3030,15 @@
     "semantic_hash": ""
   },
   "prompt.txt": {
-    "mtime": 1795098046.516499,
-    "seen": 1795108975.511346,
-    "ast_hash": "633b0f11fe0afc641f9a5787907ecb62",
+    "mtime": 1796263129.102282,
+    "seen": 1796264171.2030602,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
     "semantic_hash": ""
   },
   "sprints/STATUS.md": {
-    "mtime": 1795099609.2207887,
-    "seen": 1795108975.511349,
-    "ast_hash": "8d1daac15edbab977bce71171c67ac30",
+    "mtime": 1796264069.3970459,
+    "seen": 1796264171.2030618,
+    "ast_hash": "fd98d89d186bfc76898934d30d3e42cf",
     "semantic_hash": ""
   },
   "frontend/public/file.svg": {
@@ -3138,9 +3138,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/layout/TopBar.jsx": {
-    "mtime": 1794926514.9948454,
-    "seen": 1794928763.2757356,
-    "ast_hash": "41d9b8025a7923da7500ba81ab908742",
+    "mtime": 1796259760.8211942,
+    "seen": 1796264171.20265,
+    "ast_hash": "41c1065c3a1e62193939f89cea42966a",
     "semantic_hash": ""
   },
   "frontend/src/components/ui/FormPage.jsx": {
@@ -3180,9 +3180,9 @@
     "semantic_hash": ""
   },
   "backend/src/config/data/seaports.json": {
-    "mtime": 1795048658.3683827,
-    "seen": 1795057067.4505687,
-    "ast_hash": "1039b382f9362a7e7c86a03686d25aba",
+    "mtime": 1796223507.073914,
+    "seen": 1796264171.2020824,
+    "ast_hash": "5a1b257e1486b07809159a40c5c8b853",
     "semantic_hash": ""
   },
   "backend/src/config/data/terminals.json": {
@@ -3192,15 +3192,15 @@
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/bookingSummary.logic.js": {
-    "mtime": 1795055643.0186698,
-    "seen": 1795057067.4506543,
-    "ast_hash": "3f8004069cf123ec0eab1b5889505407",
+    "mtime": 1796257354.9102788,
+    "seen": 1796264171.2021804,
+    "ast_hash": "b1d9b9f4c658b96524ff3d81044e7cdb",
     "semantic_hash": ""
   },
   "backend/src/modules/bookings/bookingSummary.service.js": {
-    "mtime": 1795095154.9761252,
-    "seen": 1795108975.5098803,
-    "ast_hash": "34fda081dfd46f1f6b0f3fc783390ff8",
+    "mtime": 1796257371.472905,
+    "seen": 1796264171.2021818,
+    "ast_hash": "09e686ceb77eb60a509cd44d45ebd0e1",
     "semantic_hash": ""
   },
   "backend/src/modules/locations/coastal.logic.js": {
@@ -3228,9 +3228,9 @@
     "semantic_hash": ""
   },
   "backend/test/bookingSummary.logic.test.js": {
-    "mtime": 1795055727.1952863,
-    "seen": 1795057067.4508977,
-    "ast_hash": "57e92568df39bfe0d0687578dabfe112",
+    "mtime": 1796257404.1739285,
+    "seen": 1796264171.202466,
+    "ast_hash": "c8b59dd7e7ece538a5102ed24cc343d5",
     "semantic_hash": ""
   },
   "backend/test/coastal.logic.test.js": {
@@ -3258,9 +3258,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/BookingVoyageList.jsx": {
-    "mtime": 1795051283.1323326,
-    "seen": 1795057067.4511175,
-    "ast_hash": "a5394d03b8e719bada3a6000b1f0563a",
+    "mtime": 1796257827.143761,
+    "seen": 1796264171.2027333,
+    "ast_hash": "6297de75a483fba038aec816a9b74e68",
     "semantic_hash": ""
   },
   "docs/05-voyage-details-plan.md": {
@@ -3366,9 +3366,9 @@
     "semantic_hash": ""
   },
   "frontend/src/app/(dashboard)/voyages/[id]/page.jsx": {
-    "mtime": 1795094276.9895136,
-    "seen": 1795108975.5106184,
-    "ast_hash": "5521822d52338fee5477467a7c90ed74",
+    "mtime": 1795445030.6680303,
+    "seen": 1796264171.2026286,
+    "ast_hash": "c225e3271240f24547c78685c125d72d",
     "semantic_hash": ""
   },
   "frontend/src/hooks/useVoyage.js": {
@@ -3384,9 +3384,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/bookings/ManualBookingsTable.jsx": {
-    "mtime": 1795095260.9909406,
-    "seen": 1795108975.51081,
-    "ast_hash": "19f9bed7d0165d414595bd7fb0eb563f",
+    "mtime": 1796256543.4233265,
+    "seen": 1796264171.2027428,
+    "ast_hash": "7b822a42c6da605ce36273fe99125f31",
     "semantic_hash": ""
   },
   "frontend/src/modules/voyages/VoyageBookingsTab.jsx": {
@@ -3396,9 +3396,9 @@
     "semantic_hash": ""
   },
   "frontend/src/modules/voyages/VoyageDetail.jsx": {
-    "mtime": 1795095294.68987,
-    "seen": 1795108975.5110521,
-    "ast_hash": "516c4d2753642206d968020a0b1f484b",
+    "mtime": 1795627912.7817876,
+    "seen": 1796264171.2028813,
+    "ast_hash": "d0c00e30ced35210ffeb6cb891eea45e",
     "semantic_hash": ""
   },
   "frontend/src/modules/voyages/VoyageKpiCards.jsx": {
@@ -3435,6 +3435,354 @@
     "mtime": 1795097291.3343518,
     "seen": 1795108975.5113251,
     "ast_hash": "9afb7ffeada03f2df4474f9d25ddbdb8",
+    "semantic_hash": ""
+  },
+  "backend/scripts/audit-probes/bunkers-probe.js": {
+    "mtime": 1796259881.4223351,
+    "seen": 1796264171.2020404,
+    "ast_hash": "2745ed55aaf0ff0786e279c89c4ae993",
+    "semantic_hash": ""
+  },
+  "backend/scripts/audit-probes/estimate-import-probe.js": {
+    "mtime": 1796253597.581875,
+    "seen": 1796264171.202042,
+    "ast_hash": "515da3d6b19a8319901b6ff1e2bd58f1",
+    "semantic_hash": ""
+  },
+  "backend/scripts/audit-probes/history-split-probe.js": {
+    "mtime": 1795626127.1528764,
+    "seen": 1796264171.202044,
+    "ast_hash": "2d0448879de5c57bc7b76df01c41a2ba",
+    "semantic_hash": ""
+  },
+  "backend/scripts/audit-probes/round-code-probe.js": {
+    "mtime": 1796261487.0172098,
+    "seen": 1796264171.2020557,
+    "ast_hash": "3502247993f60a7b231405dccc5f5c1a",
+    "semantic_hash": ""
+  },
+  "backend/scripts/audit-probes/vessel-charter-probe.js": {
+    "mtime": 1796260650.8622224,
+    "seen": 1796264171.202059,
+    "ast_hash": "13a8045d0a5a0267ea99611f9bd03308",
+    "semantic_hash": ""
+  },
+  "backend/scripts/audit-probes/vessel-drill-probe.js": {
+    "mtime": 1796257435.8383944,
+    "seen": 1796264171.2020602,
+    "ast_hash": "0e4f3a73450bdef8b486bbebfce07db3",
+    "semantic_hash": ""
+  },
+  "backend/scripts/audit-probes/voyage-port-calls-probe.js": {
+    "mtime": 1796263307.0248568,
+    "seen": 1796264171.2020643,
+    "ast_hash": "1ad8d426d2c582391c6c117b41b23d7d",
+    "semantic_hash": ""
+  },
+  "backend/scripts/seed-estimate-test-data.js": {
+    "mtime": 1796261449.587931,
+    "seen": 1796264171.2020755,
+    "ast_hash": "b673e843303c4802acad7b2ec8adfc81",
+    "semantic_hash": ""
+  },
+  "backend/src/config/data/port-aliases.json": {
+    "mtime": 1796223412.2369902,
+    "seen": 1796264171.2020805,
+    "ast_hash": "3332e3fe168607a1b3901fd814d8668a",
+    "semantic_hash": ""
+  },
+  "backend/src/config/migrations/migrate-charter-contract.js": {
+    "mtime": 1796260590.7952497,
+    "seen": 1796264171.2020893,
+    "ast_hash": "a374b1d102ee8cd7c31ee887adae02cf",
+    "semantic_hash": ""
+  },
+  "backend/src/config/migrations/seed-bunkers.js": {
+    "mtime": 1796259474.3198628,
+    "seen": 1796264171.202099,
+    "ast_hash": "d6ee014b4df1ae9f0e27dfd6ff0a84a3",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bookings/estimateImport.controller.js": {
+    "mtime": 1796253889.5662484,
+    "seen": 1796264171.202187,
+    "ast_hash": "cdbf279a34d710dd29ce21f77f2decbc",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bookings/estimateImport.logic.js": {
+    "mtime": 1796253848.8698342,
+    "seen": 1796264171.2021885,
+    "ast_hash": "e40e1fc70904e47baef1b461c9f33a80",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bookings/estimateImport.service.js": {
+    "mtime": 1796253889.3603585,
+    "seen": 1796264171.2021902,
+    "ast_hash": "1e5eeb64e8bc653dddabdf3018f4cec2",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bookings/estimateTemplate.js": {
+    "mtime": 1796253878.639173,
+    "seen": 1796264171.2021916,
+    "ast_hash": "d0fb4955c5434e1560f1486c1c5397a7",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bunkers/bunker.controller.js": {
+    "mtime": 1796259454.359582,
+    "seen": 1796264171.2022088,
+    "ast_hash": "682d4d99bfe78106caa864786d5e3075",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bunkers/bunker.logic.js": {
+    "mtime": 1796259498.8004901,
+    "seen": 1796264171.2022102,
+    "ast_hash": "f043952cd5fbf4dc6808f3ad8cb0bde3",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bunkers/bunker.routes.js": {
+    "mtime": 1796259454.4289792,
+    "seen": 1796264171.202212,
+    "ast_hash": "df227e7c77442d82fee7d75084464d67",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bunkers/bunker.service.js": {
+    "mtime": 1796259831.0870936,
+    "seen": 1796264171.2022135,
+    "ast_hash": "9e354ab4a4c993615f01a1d3d107eec3",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bunkers/bunker.validation.js": {
+    "mtime": 1796259454.3912983,
+    "seen": 1796264171.2022152,
+    "ast_hash": "5b5758dac4726ee7688386f6c03911b1",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bunkers/bunkerCategory.model.js": {
+    "mtime": 1796259417.6300108,
+    "seen": 1796264171.2022166,
+    "ast_hash": "2823fbf40c243cc9c3e951ec78274022",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/bunkers/bunkerType.model.js": {
+    "mtime": 1796259417.7478266,
+    "seen": 1796264171.202218,
+    "ast_hash": "c5ba64d01283deec6f653cc19fa58dee",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/rounds/roundCode.logic.js": {
+    "mtime": 1796261426.3172586,
+    "seen": 1796264171.2023652,
+    "ast_hash": "0bd26cac0ec1f5a4e51b8a85f01b8f91",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/voyages/vesselOverview.logic.js": {
+    "mtime": 1795622465.4194994,
+    "seen": 1796264171.2024133,
+    "ast_hash": "08121a3c7925eb9f97d70351f061fefc",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/voyages/vesselOverview.service.js": {
+    "mtime": 1795622465.4194994,
+    "seen": 1796264171.2024145,
+    "ast_hash": "f344e77abf75f780c7a01308f3e22688",
+    "semantic_hash": ""
+  },
+  "backend/src/utils/lifecycle.logic.js": {
+    "mtime": 1795626079.8791597,
+    "seen": 1796264171.2024448,
+    "ast_hash": "4c9cca29b4923bde6d9444e2aae77fd0",
+    "semantic_hash": ""
+  },
+  "backend/src/utils/lifecycle.query.js": {
+    "mtime": 1795626079.4907308,
+    "seen": 1796264171.202446,
+    "ast_hash": "acbca4a3d3eba5fd18a12bb4bb79e07b",
+    "semantic_hash": ""
+  },
+  "backend/test/bunker.logic.test.js": {
+    "mtime": 1796259498.8069415,
+    "seen": 1796264171.2024677,
+    "ast_hash": "9c871692d4a40bbbfafdf18dbe1e3e7e",
+    "semantic_hash": ""
+  },
+  "backend/test/estimateImport.logic.test.js": {
+    "mtime": 1796253908.291114,
+    "seen": 1796264171.2024736,
+    "ast_hash": "c527e5dab5963c41459c6cf4779b6c8a",
+    "semantic_hash": ""
+  },
+  "backend/test/estimateTemplate.test.js": {
+    "mtime": 1796253908.5310564,
+    "seen": 1796264171.2024753,
+    "ast_hash": "9a2eaec9b793e758a96babc0a00e4c85",
+    "semantic_hash": ""
+  },
+  "backend/test/lifecycle.logic.test.js": {
+    "mtime": 1795626127.1528764,
+    "seen": 1796264171.2024884,
+    "ast_hash": "2106338a92c82dcd4e501ff406fe3f21",
+    "semantic_hash": ""
+  },
+  "backend/test/roundCode.logic.test.js": {
+    "mtime": 1796261457.539555,
+    "seen": 1796264171.2025006,
+    "ast_hash": "dffacc9533e49cb5909ee1280f8c1b6a",
+    "semantic_hash": ""
+  },
+  "backend/test/vesselOverview.logic.test.js": {
+    "mtime": 1795444906.1209462,
+    "seen": 1796264171.2025137,
+    "ast_hash": "6697b00d796f64c502a01a56b978fdfa",
+    "semantic_hash": ""
+  },
+  "backend/test/voyagePortCalls.logic.test.js": {
+    "mtime": 1796263207.8189356,
+    "seen": 1796264171.202517,
+    "ast_hash": "761a28e7e213f5d389a3cb83fb58e04c",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/(dashboard)/bookings/import-estimate/page.jsx": {
+    "mtime": 1796224701.70248,
+    "seen": 1796264171.2025557,
+    "ast_hash": "b4fe297a0b30212c6ee8426f17e69499",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/(dashboard)/bunkers/page.jsx": {
+    "mtime": 1796259760.7541728,
+    "seen": 1796264171.2025638,
+    "ast_hash": "1f05cf002e1452c1888f8243621caf2f",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/(dashboard)/history/page.jsx": {
+    "mtime": 1795627912.3134282,
+    "seen": 1796264171.2025807,
+    "ast_hash": "d44a3e6fcbec92cd2bc73054141cb94c",
+    "semantic_hash": ""
+  },
+  "frontend/src/app/(dashboard)/voyages/vessel/[vesselId]/page.jsx": {
+    "mtime": 1795445030.1545238,
+    "seen": 1796264171.2026315,
+    "ast_hash": "c6951598b1fceb486edac425d2742653",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/ui/DrillCrumb.jsx": {
+    "mtime": 1795446289.837824,
+    "seen": 1796264171.202661,
+    "ast_hash": "d014f1f83e2000a910598cccdefd80bf",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/ui/LoadBadge.jsx": {
+    "mtime": 1795444991.5076149,
+    "seen": 1796264171.2026694,
+    "ast_hash": "1f164a699fd33e031fc226e641a4798d",
+    "semantic_hash": ""
+  },
+  "frontend/src/hooks/useVoyageVessels.js": {
+    "mtime": 1795627913.0351384,
+    "seen": 1796264171.2027054,
+    "ast_hash": "2f4e3cc847528726dfffa953cb09f90f",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/bookings/BookingRoundList.jsx": {
+    "mtime": 1795627913.0351384,
+    "seen": 1796264171.2027302,
+    "ast_hash": "1f32c6fb4909c9aeccb592ab95e75713",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/bookings/BookingVesselList.jsx": {
+    "mtime": 1796257802.700392,
+    "seen": 1796264171.2027318,
+    "ast_hash": "5b780c865a69096f6f08b244ef51f438",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/bookings/EstimateImport.jsx": {
+    "mtime": 1796256554.380141,
+    "seen": 1796264171.2027383,
+    "ast_hash": "76cc986d02302454ac591218bf6b0e19",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/bunkers/BunkerForms.jsx": {
+    "mtime": 1796259725.9539766,
+    "seen": 1796264171.2027462,
+    "ast_hash": "437e23b47f48138f37dc7406fed08fa4",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/bunkers/BunkerList.jsx": {
+    "mtime": 1796259760.6548097,
+    "seen": 1796264171.2027473,
+    "ast_hash": "770c5b9fbb60d38ad6e7d622c147cc0c",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/history/HistoryView.jsx": {
+    "mtime": 1795627912.1305068,
+    "seen": 1796264171.2027888,
+    "ast_hash": "4d52df52ffcbb7d644f423b0b10b9260",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/voyages/PortCallsEditor.jsx": {
+    "mtime": 1796263849.7114239,
+    "seen": 1796264171.2028763,
+    "ast_hash": "2ff033716013807aa1c4c41fd305c146",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/voyages/VoyagePortCallsForm.jsx": {
+    "mtime": 1796263882.3373148,
+    "seen": 1796264171.2028894,
+    "ast_hash": "690a8cf11df59dcbc067bd55ffff30b5",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/voyages/VoyageVesselDetail.jsx": {
+    "mtime": 1795627913.0351384,
+    "seen": 1796264171.202894,
+    "ast_hash": "83c260e1e2aea79e10d6156fb1b4ec67",
+    "semantic_hash": ""
+  },
+  "frontend/src/modules/voyages/VoyageVesselList.jsx": {
+    "mtime": 1795627913.0351384,
+    "seen": 1796264171.2028956,
+    "ast_hash": "c67f59d7522602965a6fc7b3c5c168d0",
+    "semantic_hash": ""
+  },
+  "frontend/src/services/bunkers.service.js": {
+    "mtime": 1796259725.5952215,
+    "seen": 1796264171.202909,
+    "ast_hash": "ae6dee747e6763f5a60697188fc7db95",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/estimateRow.js": {
+    "mtime": 1796251980.962978,
+    "seen": 1796264171.2029483,
+    "ast_hash": "a6dcc5aff6fd2f2fb0545fccc8964128",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/historyBack.js": {
+    "mtime": 1795627911.7149632,
+    "seen": 1796264171.202953,
+    "ast_hash": "c26f24ab76a334a5fe47a939e5d231aa",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/portCallList.js": {
+    "mtime": 1796263849.5272505,
+    "seen": 1796264171.2029562,
+    "ast_hash": "4de70d1e8fb41d35001b485eb987cc01",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/roundCode.js": {
+    "mtime": 1796262123.863758,
+    "seen": 1796264171.2029579,
+    "ast_hash": "3f579f75b0a134e98209f9f0119cc1fe",
+    "semantic_hash": ""
+  },
+  "frontend/AGENTS.md": {
+    "mtime": 1795628275.6256323,
+    "seen": 1796264171.2030568,
+    "ast_hash": "c98dbebb744eadc1acc4b9f58bfe0f42",
+    "semantic_hash": ""
+  },
+  "docs/vessels/SENATOR SHIP PARTICULAR-1 (1).pdf": {
+    "mtime": 1796138165.1564167,
+    "seen": 1796264171.203063,
+    "ast_hash": "ffa0b34fd679b04a225b8ede4dada852",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

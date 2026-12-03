@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { showErrorToast } from '@/utils/errorToast';
 import { voyagesService } from '@/services/voyages.service';
 import { VOYAGE_DIRECTION } from '@/utils/constants';
+import { defaultKeys, isCustom, listProblem } from '@/utils/portCallList';
+import PortCallsEditor from './PortCallsEditor';
 
 const lc  = 'block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5';
 const ic  = (err) =>
@@ -35,17 +37,15 @@ export default function VoyageAddForm({ round, onSuccess, onCancel }) {
   const fromKey   = watch('fromLegKey');
   const toKey     = watch('toLegKey');
 
-  // Ports the run calls at, in travel order (same rule as the server)
-  const calls = useMemo(() => {
-    const sorted = [...legs].sort((a, b) => a.sequence - b.sequence);
-    const i = sorted.findIndex(l => l.legKey === fromKey);
-    const j = sorted.findIndex(l => l.legKey === toKey);
-    if (i < 0 || j < 0 || i === j) return [];
-    const step = i < j ? 1 : -1;
-    const out = [];
-    for (let k = i; k !== j + step; k += step) out.push(sorted[k]);
-    return out;
-  }, [legs, fromKey, toKey]);
+  // Port calls (2026-12-03): pre-filled with every leg from start to end (the plain run); the user can remove, add
+  // and reorder the ones between. The edited list belongs to one start / end pair: choosing another start or end
+  // starts again from that pair's plain run (no effect needed).
+  const pair = `${fromKey}|${toKey}`;
+  const [edited, setEdited] = useState({ pair: '', keys: [] });
+  const keys = edited.pair === pair ? edited.keys : defaultKeys(legs, fromKey, toKey);
+  const setKeys = (k) => setEdited({ pair, keys: k });
+  const custom = keys.length > 0 && isCustom(legs, fromKey, toKey, keys);
+  const problem = keys.length > 0 ? listProblem(legs, keys) : null;
 
   const setDate = (legKey, field, value) =>
     setCallDates(prev => ({ ...prev, [legKey]: { ...prev[legKey], [field]: value } }));
@@ -61,9 +61,10 @@ export default function VoyageAddForm({ round, onSuccess, onCancel }) {
       etd:         data.etd || null,
       eta:         data.eta || null,
       etp:         data.etp || null,
-      portCalls:   calls
-        .filter(c => callDates[c.legKey]?.eta || callDates[c.legKey]?.etd)
-        .map(c => ({ legKey: c.legKey, eta: callDates[c.legKey].eta || null, etd: callDates[c.legKey].etd || null })),
+      portCallKeys: keys,
+      portCalls:   keys
+        .filter(k => callDates[k]?.eta || callDates[k]?.etd)
+        .map(k => ({ legKey: k, eta: callDates[k].eta || null, etd: callDates[k].etd || null })),
     }),
     onSuccess: (res) => {
       toast.success(`Voyage ${res?.data?.data?.voyageNumber || ''} added`);
@@ -135,29 +136,9 @@ export default function VoyageAddForm({ round, onSuccess, onCancel }) {
         The voyage number is assigned when you save: <span className="mono font-semibold">V</span> + the next running number + <span className="mono font-semibold">{LETTER[direction] || '?'}</span> (for example <span className="mono font-semibold">V0001{LETTER[direction] || 'E'}</span>).
       </p>
 
-      {/* Port calls preview + per-port dates */}
-      {calls.length > 0 && (
-        <div className="border border-gray-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-2 bg-gray-50 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-            Port calls — {calls.length} ports, {calls[0].name} → {calls[calls.length - 1].name}
-          </div>
-          <div className="divide-y divide-gray-100">
-            {calls.map((c, i) => (
-              <div key={`${c.legKey}-${i}`} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr] gap-2 items-center px-4 py-2">
-                <div className="text-sm text-gray-700">
-                  <span className="text-[10px] font-bold text-teal-700 mr-1.5">Leg {c.sequence}</span>{c.name}
-                </div>
-                <input type="datetime-local" aria-label={`ETA ${c.name}`} disabled={i === 0}
-                  value={callDates[c.legKey]?.eta || ''} onChange={e => setDate(c.legKey, 'eta', e.target.value)}
-                  className={`${ic(false)} disabled:bg-gray-50 disabled:text-gray-300`} title="ETA at this port" />
-                <input type="datetime-local" aria-label={`ETD ${c.name}`} disabled={i === calls.length - 1}
-                  value={callDates[c.legKey]?.etd || ''} onChange={e => setDate(c.legKey, 'etd', e.target.value)}
-                  className={`${ic(false)} disabled:bg-gray-50 disabled:text-gray-300`} title="ETD from this port" />
-              </div>
-            ))}
-          </div>
-          <p className="px-4 py-1.5 text-[11px] text-gray-400 bg-gray-50">Optional. Left column = arrival (ETA), right = departure (ETD).</p>
-        </div>
+      {/* Port calls: editable list + per-port dates */}
+      {keys.length > 0 && (
+        <PortCallsEditor legs={legs} keys={keys} onKeys={setKeys} dates={callDates} onDate={setDate} isCustom={custom} />
       )}
 
       {/* Voyage Name + Code */}
@@ -193,7 +174,7 @@ export default function VoyageAddForm({ round, onSuccess, onCancel }) {
       {/* Actions */}
       <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
         <button type="button" onClick={onCancel} className="btn btn-secondary btn-md">Cancel</button>
-        <button type="submit" disabled={mutation.isPending || legsLoading || sameLeg} className="btn btn-primary btn-md flex items-center gap-1.5">
+        <button type="submit" disabled={mutation.isPending || legsLoading || sameLeg || !!problem} className="btn btn-primary btn-md flex items-center gap-1.5">
           {mutation.isPending ? 'Adding…' : 'Add Voyage'}
         </button>
       </div>

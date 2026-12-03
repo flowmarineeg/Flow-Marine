@@ -18,10 +18,8 @@ const missingRequired = (v) => {
   if (blank(v.capacity)) missing.push('capacity');
   if (blank(v.ownershipType)) missing.push('ownershipType');
   if (blank(v.defaultDailyHireRateMinor)) missing.push('defaultDailyHireRate');
-  if (CHARTER_TYPES.includes(v.ownershipType)) {
-    if (blank(v.charterStartDate)) missing.push('charterStartDate');
-    if (blank(v.charterEndDate)) missing.push('charterEndDate');
-  }
+  // 2026-12-03 (owner D2): the delivery date (= charterStartDate) is optional; the redelivery date stays required
+  if (CHARTER_TYPES.includes(v.ownershipType) && blank(v.charterEndDate)) missing.push('charterEndDate');
   return missing;
 };
 
@@ -46,39 +44,79 @@ const charterDateError = (start, end) => {
   return null;
 };
 
+const text = (v, max) => (blank(v) ? null : String(v).trim().slice(0, max) || null);
+
+/** Owner contacts from the API -> stored shape; a contact needs a name. Throws TypeError with `label` in the message. */
+const cleanContacts = (list, label) => {
+  if (!Array.isArray(list)) return [];
+  return list.map((c, j) => {
+    if (blank(c?.name) || !String(c.name).trim()) throw new TypeError(`${label}: contact ${j + 1} needs a name`);
+    return { ...(c._id ? { _id: c._id } : {}), name: String(c.name).trim().slice(0, 100), title: text(c.title, 100), phone: text(c.phone, 40), email: text(c.email, 200) };
+  });
+};
+
 /**
- * Charter-party history (owner 2026-10-27). API entries carry decimal USD prices; storage is integer minor units.
- * [{charterPartyDate, deliveryDate, deliveryPrice, redeliveryDate}] -> storable entries.
+ * Charter-party history (owner 2026-10-27; contract fields + optional delivery 2026-12-03). API entries carry decimal
+ * USD amounts; storage is integer minor units.
+ * [{charterPartyDate, deliveryDate?, deliveryPrice, redeliveryDate, ownerName, dailyHireRate, ownerContacts[],
+ *   ownershipDescription}] -> storable entries. The C/P PDF fields are server-owned (upload routes) and never read here.
  * Throws TypeError('...') with a user message on bad data.
  */
 const prepareCharterHistory = (entries) => {
   if (!Array.isArray(entries)) return [];
   return entries.map((e, i) => {
     const n = i + 1;
-    if (blank(e.deliveryDate) || blank(e.redeliveryDate)) throw new TypeError(`Charter entry ${n}: delivery and redelivery dates are required`);
-    const err = charterDateError(e.deliveryDate, e.redeliveryDate);
-    if (err) throw new TypeError(`Charter entry ${n}: ${err}`);
+    const label = `Charter entry ${n}`;
+    if (blank(e.redeliveryDate)) throw new TypeError(`${label}: redelivery date is required`);
+    const err = charterDateError(e.deliveryDate, e.redeliveryDate); // only when both dates exist
+    if (err) throw new TypeError(`${label}: ${err}`);
     let deliveryPriceMinor = null;
     try { deliveryPriceMinor = hireRateToMinor(e.deliveryPrice); } catch (_) {
-      throw new TypeError(`Charter entry ${n}: price must be a valid amount`);
+      throw new TypeError(`${label}: price must be a valid amount`);
     }
-    if ((deliveryPriceMinor ?? 0) < 0) throw new TypeError(`Charter entry ${n}: price cannot be negative`);
+    if ((deliveryPriceMinor ?? 0) < 0) throw new TypeError(`${label}: price cannot be negative`);
+    let dailyHireRateMinor = null;
+    try { dailyHireRateMinor = hireRateToMinor(e.dailyHireRate); } catch (_) {
+      throw new TypeError(`${label}: daily hire rate must be a valid amount`);
+    }
+    if ((dailyHireRateMinor ?? 0) < 0) throw new TypeError(`${label}: daily hire rate cannot be negative`);
     return {
       ...(e._id ? { _id: e._id } : {}),
       charterPartyDate: blank(e.charterPartyDate) ? null : e.charterPartyDate,
-      deliveryDate: e.deliveryDate, deliveryPriceMinor,
+      deliveryDate: blank(e.deliveryDate) ? null : e.deliveryDate, deliveryPriceMinor,
       redeliveryDate: e.redeliveryDate,
+      ownerName: text(e.ownerName, 200),
+      dailyHireRateMinor,
+      ownerContacts: cleanContacts(e.ownerContacts, label),
+      ownershipDescription: text(e.ownershipDescription, 500),
     };
   });
 };
 
-/** The newest entry (last appended) drives the vessel's current delivery/redelivery dates. */
+/** The newest entry (last appended) drives the vessel's current delivery/redelivery dates and contract. */
 const latestCharter = (history) => (Array.isArray(history) && history.length ? history[history.length - 1] : null);
 
-/** Stored history entry -> API entry (decimal prices). */
+/**
+ * Vessel fields the newest C/P entry sets (owner D1, 2026-12-03): owner, hire rate, contacts, description.
+ * A field the entry leaves empty is not returned, so the vessel keeps its current value (entries saved before
+ * 2026-12-03 have none of them).
+ */
+const contractFromEntry = (e) => {
+  const out = {};
+  if (!e) return out;
+  if (!blank(e.ownerName)) out.ownerName = e.ownerName;
+  if (!blank(e.dailyHireRateMinor)) out.defaultDailyHireRateMinor = e.dailyHireRateMinor;
+  if (Array.isArray(e.ownerContacts) && e.ownerContacts.length) out.ownerContacts = e.ownerContacts;
+  if (!blank(e.ownershipDescription)) out.ownershipDescription = e.ownershipDescription;
+  return out;
+};
+
+/** Stored history entry -> API entry (decimal amounts, has-file flag). */
 const presentCharterEntry = (e) => ({
   ...e,
   deliveryPrice: hireRateFromMinor(e.deliveryPriceMinor),
+  dailyHireRate: hireRateFromMinor(e.dailyHireRateMinor),
+  hasContractFile: !!e.contractFileUrl,
 });
 
 /** Decorates a vessel (lean doc) for API responses. */
@@ -93,4 +131,4 @@ const present = (v, now = new Date()) => {
   };
 };
 
-module.exports = { CHARTER_TYPES, ALERT_DAYS, missingRequired, redeliveryAlert, hireRateToMinor, hireRateFromMinor, charterDateError, prepareCharterHistory, latestCharter, presentCharterEntry, present };
+module.exports = { CHARTER_TYPES, ALERT_DAYS, missingRequired, redeliveryAlert, hireRateToMinor, hireRateFromMinor, charterDateError, cleanContacts, prepareCharterHistory, latestCharter, contractFromEntry, presentCharterEntry, present };

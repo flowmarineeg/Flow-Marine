@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 const lock = require('../rounds/roundLock');
 const { validateVoyageState, scheduleWarnings } = require('./voyage.logic');
 const { nextNumber } = require('../../utils/autoNumber');
-const { formatVoyageNumber, buildPortCalls, overlapWarnings, mergePortCallDates } = require('./voyageRun.logic');
+const { formatVoyageNumber, buildPortCalls, overlapWarnings, mergePortCallDates, buildCustomPortCalls, isCustomRun, bookingsOffCalls, carryCallDates } = require('./voyageRun.logic');
 const Voyage   = require('./voyage.model');
 const Round    = require('../rounds/round.model');
 const Service  = require('../services/service.model');
@@ -156,7 +156,9 @@ const previousVoyage = (roundId, sequence) =>
   Voyage.findOne({ roundId, sequence: { $lt: sequence } }).sort({ sequence: -1 }).select('eta').lean();
 
 // ─── Create a voyage (one run over a range of the round's legs) ──────────────
-// data: { direction, fromLegKey, toLegKey, etd, eta, etp, atd, ata, voyageCode, voyageName, portCalls:[{legKey,eta,etd}] }
+// data: { direction, fromLegKey, toLegKey, portCallKeys?, etd, eta, etp, atd, ata, voyageCode, voyageName, portCalls:[{legKey,eta,etd}] }
+// portCallKeys (2026-12-03): the ordered legKeys the user chose (subset / order of the round legs, first = start,
+// last = end); without it the run is every leg from start to end, as before.
 // A voyage always starts Scheduled (RV-39). polId/podId are derived from the first/last port call.
 const createVoyage = async (roundId, data, createdBy) => {
   await lock.assertRoundOpen(roundId);
@@ -173,7 +175,10 @@ const createVoyage = async (roundId, data, createdBy) => {
 
   const { direction, fromLegKey, toLegKey } = data;
   formatVoyageNumber('V', direction);   // validates the direction
-  const portCalls = mergePortCallDates(buildPortCalls(legs, fromLegKey, toLegKey), data.portCalls);
+  const keys = Array.isArray(data.portCallKeys) ? data.portCallKeys : null;
+  const customCalls = !!keys && isCustomRun(legs, fromLegKey, toLegKey, keys);
+  const calls = keys ? buildCustomPortCalls(legs, fromLegKey, toLegKey, keys) : buildPortCalls(legs, fromLegKey, toLegKey);
+  const portCalls = mergePortCallDates(calls, data.portCalls);
   const first = portCalls[0], last = portCalls[portCalls.length - 1];
 
   const state = {
@@ -196,7 +201,7 @@ const createVoyage = async (roundId, data, createdBy) => {
       serviceId:      round.serviceId,
       polId:          first.portId,
       podId:          last.portId,
-      direction, fromLegKey, toLegKey, portCalls,
+      direction, fromLegKey, toLegKey, portCalls, customCalls,
       sequence:       seq,
       etd:            state.etd,
       eta:            state.eta,
@@ -234,6 +239,9 @@ const refreshPortCalls = async (id, updatedBy) => {
   const voyage = await Voyage.findById(id);
   if (!voyage) throw { status: 404, message: 'Voyage not found' };
   if (!voyage.fromLegKey || !voyage.toLegKey) throw { status: 400, message: 'This voyage is not a leg run' };
+  if (voyage.customCalls) {
+    throw { status: 409, code: 'VOYAGE_CUSTOM_CALLS', message: 'This voyage has its own port-call list; refreshing would replace it. Edit its port calls instead.' };
+  }
   const round = await Round.findById(voyage.roundId).lean();
   const legs = roundRouteLegs(round);
   if (!legs) throw { status: 400, message: 'This round has no legs' };
@@ -255,6 +263,58 @@ const refreshPortCalls = async (id, updatedBy) => {
   await voyage.save();
   invalidateRoundCache(voyage.roundId);
   return Voyage.findById(id).populate('polId', 'name code').populate('podId', 'name code').lean();
+};
+
+// ─── Change the port-call list of an existing voyage (owner 2026-12-03, D3) ───
+// keys = the ordered legKeys (round legs only, each once, first / last = the voyage's start / end legs). Allowed with
+// bookings as long as every live booking (L2 not Cancelled, L1 not Cancelled) keeps its POL before its POD on the
+// new list (409 BOOKING_PORTS_OFF_VOYAGE otherwise). Dates of calls that stay are kept; `dates` = optional
+// [{legKey, eta, etd}] patch. The response carries capacity warnings for segments now over the vessel capacity
+// (no block: those bookings already exist).
+const setPortCalls = async (id, keys, dates, updatedBy) => {
+  await lock.assertVoyageRoundOpen(id);
+  const voyage = await Voyage.findById(id);
+  if (!voyage) throw { status: 404, message: 'Voyage not found' };
+  if (['Completed', 'Cancelled'].includes(voyage.status)) throw { status: 400, message: `Cannot change the port calls of a ${voyage.status} voyage` };
+  if (!voyage.fromLegKey || !voyage.toLegKey) throw { status: 400, message: 'This voyage is not a leg run' };
+  const round = await Round.findById(voyage.roundId).lean();
+  const legs = roundRouteLegs(round);
+  if (!legs) throw { status: 400, message: 'This round has no legs' };
+
+  const calls = mergePortCallDates(carryCallDates(buildCustomPortCalls(legs, voyage.fromLegKey, voyage.toLegKey, keys), voyage.portCalls), dates);
+
+  const Booking = require('../bookings/booking.model');
+  const ManualBooking = require('../bookings/manualBooking.model');
+  const { matchRun } = require('../bookings/voyageMatch.logic');
+  const q = { voyageId: id, status: { $ne: 'Cancelled' } };
+  const sel = 'polId podId polLegKey podLegKey';
+  const [l2, l1] = await Promise.all([
+    Booking.find(q).select(`${sel} bookingNumber containerNumber`).lean(),
+    ManualBooking.find(q).select(`${sel} bookingNumber`).lean(),
+  ]);
+  const off = bookingsOffCalls(calls, [
+    ...l2.map((b) => ({ ...b, ref: b.bookingNumber || b.containerNumber || String(b._id) })),
+    ...l1.map((b) => ({ ...b, ref: b.bookingNumber || String(b._id) })),
+  ], matchRun);
+  if (off.length) {
+    const refs = off.map((b) => b.ref);
+    throw {
+      status: 409, code: 'BOOKING_PORTS_OFF_VOYAGE',
+      message: `Cannot save these port calls: ${off.length} live booking(s) would lose their POL or POD, or have them in the wrong order: ${refs.slice(0, 10).join(', ')}${refs.length > 10 ? '…' : ''}. Keep their ports in the list, or cancel / move those bookings first.`,
+    };
+  }
+
+  voyage.portCalls = calls;
+  voyage.customCalls = isCustomRun(legs, voyage.fromLegKey, voyage.toLegKey, calls.map((c) => c.legKey));
+  voyage.updatedBy = updatedBy;
+  await voyage.save();
+  invalidateRoundCache(voyage.roundId);
+
+  const out = await Voyage.findById(id).populate('polId', 'name code').populate('podId', 'name code').lean();
+  const { computeRoundCapacity } = require('../capacity/capacity.service');
+  const cap = await computeRoundCapacity(voyage.roundId);
+  out.warnings = (cap.warnings || []).filter((w) => w.code === 'VOYAGE_OVERBOOKED' && String(w.voyageId) === String(id)).map((w) => w.message);
+  return out;
 };
 
 // ─── Cancelling a voyage cancels its bookings (owner, 2026-11-10) ─────────────
@@ -394,6 +454,6 @@ const getAllowedTransitions = (currentStatus) => STATUS_TRANSITIONS[currentStatu
 
 module.exports = {
   list, getById, getDetail, getRoundRoutePorts,
-  createVoyage, refreshPortCalls, update, deleteVoyage,
+  createVoyage, refreshPortCalls, setPortCalls, update, deleteVoyage,
   getAllowedTransitions,
 };

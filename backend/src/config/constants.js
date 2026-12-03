@@ -79,6 +79,7 @@ const MODULES = [
   'ledger',      // Sprint050 V2
   'accounting',  // master data 2026-10-27: Masters -> Accounting (chart of accounts)
   'invoiceServices', // master data 2026-10-27: invoice service master
+  'bunkers',     // master data 2026-12-03: vessel bunker categories and items
 ];
 
 // ─── Pagination ───────────────────────────────────────────────────────────────

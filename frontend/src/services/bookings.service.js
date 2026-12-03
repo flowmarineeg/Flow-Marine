@@ -9,6 +9,7 @@ export const bookingsService = {
   // Vessel-first navigation: level 1 = vessels, level 2 = the rounds of a vessel (or one round, by roundId)
   vesselSummary:   (params)      => api.get(`${BASE}/vessel-summary`, { params }),
   roundSummary:    (params)      => api.get(`${BASE}/round-summary`, { params }),
+  vesselVoyages:   (params)      => api.get(`${BASE}/vessel-voyages`, { params }), // level 2: the voyages of a vessel (2026-12-03)
   getById:         (id)          => api.get(`${BASE}/${id}`),
   create:          (data)        => api.post(BASE, data),
   update:          (id, data)    => api.put(`${BASE}/${id}`, data),
@@ -29,6 +30,10 @@ export const bookingsService = {
   createManual:    (data)        => api.post(`${BASE}/manual`, data),
   updateManual:    (id, data)    => api.put(`${BASE}/manual/${id}`, data),
   removeManual:    (id)          => api.delete(`${BASE}/manual/${id}`),
+  // Estimate Excel import (sheet layout of docs/booking): body { matrix | rows, roundId, partnerId? }
+  estimateImportTemplate: (roundId) => api.get(`${BASE}/manual/import/template`, { params: roundId ? { roundId } : {}, responseType: 'blob' }),
+  estimateImportPreview: (data) => api.post(`${BASE}/manual/import/preview`, data),
+  estimateImportSave:    (data) => api.post(`${BASE}/manual/import/save`, data),
   // Discharge list by POL -> POD (screen + Excel), reworked 2026-11-10
   dischargeList:   (params)      => api.get(`${BASE}/discharge-list`, { params }),
   exportDischargeList: (params)  =>

@@ -151,3 +151,41 @@ test('the round rows add up to the vessel row and to the voyage totals (nothing 
   const vessels = new Map([['vA', { vesselCode: 'A', vesselName: 'A' }], ['vB', { vesselCode: 'B', vesselName: 'B' }]]);
   assert.equal(rollupVessels(roundRows, vessels).reduce((s, v) => s + v.bookings, 0), sumVoyages);
 });
+
+// ── vessel -> voyage rows (sprint bookings-vessel-voyage-2026-12-03) ─────────────────────────────────────────────
+const { rollupVoyages } = require('../src/modules/bookings/bookingSummary.logic');
+
+test('rollupVessels: roundList = the vessel rounds in round order (Active first), with number, name, status', () => {
+  const roundRows = [
+    { roundId: 'r1', vesselId: 'v1', roundNumber: 'R000001', roundName: 'Active one', roundStatus: 'Active', voyages: 1, bookings: 2, totalTEU: 3, totalFreight: 0 },
+    { roundId: 'r2', vesselId: 'v1', roundNumber: 'R000002', roundName: null, roundStatus: 'Planned', voyages: 1, bookings: 0, totalTEU: 0, totalFreight: 0 },
+  ];
+  const [v] = rollupVessels(roundRows, new Map([['v1', { vesselCode: 'V1', vesselName: 'One' }]]));
+  assert.deepEqual(v.roundList, [
+    { roundId: 'r1', roundNumber: 'R000001', roundName: 'Active one', status: 'Active' },
+    { roundId: 'r2', roundNumber: 'R000002', roundName: null, status: 'Planned' },
+  ]);
+});
+
+test('rollupVoyages: same totals as the round rows; zero rows only when asked and never Cancelled; under way first', () => {
+  const rounds = [{ _id: 'r1', roundNumber: 'R000001', roundName: 'One', status: 'Active' }];
+  const voyages = [
+    { _id: 'a', roundId: 'r1', status: 'Scheduled', voyageNumber: 'V0003E', etd: '2027-02-01' },
+    { _id: 'b', roundId: 'r1', status: 'Departed', voyageNumber: 'V0002W', etd: '2027-01-01' },
+    { _id: 'c', roundId: 'r1', status: 'Scheduled', voyageNumber: 'V0001E', etd: null },
+    { _id: 'd', roundId: 'r1', status: 'Cancelled', voyageNumber: 'V0004E' },
+    { _id: 'e', roundId: 'r1', status: 'Scheduled', voyageNumber: 'V0005E', etd: '2027-01-15' },
+  ];
+  const totals = new Map([['a', { bookings: 2, totalTEU: 5, totalFreight: 10.005 }], ['b', { bookings: 1, totalTEU: 2, totalFreight: 0 }], ['d', { bookings: 1, totalTEU: 1, totalFreight: 0 }]]);
+  const withZero = rollupVoyages({ voyages, rounds, totals, zeroRows: true });
+  assert.deepEqual(withZero.map((r) => r.voyageNumber), ['V0002W', 'V0005E', 'V0003E', 'V0001E', 'V0004E']); // under way, then Scheduled by ETD (none last), Cancelled last
+  assert.equal(withZero.find((r) => r.voyageNumber === 'V0005E').bookings, 0);
+  assert.ok(withZero.some((r) => r.voyageNumber === 'V0004E'), 'a Cancelled voyage stays when it has bookings');
+  const without = rollupVoyages({ voyages, rounds, totals, zeroRows: false });
+  assert.deepEqual(without.map((r) => r.voyageNumber), ['V0002W', 'V0003E', 'V0004E']);
+  // the rows add up to the same totals the round row is built from
+  const sum = [...totals.values()].reduce((s, t) => s + t.bookings, 0);
+  assert.equal(without.reduce((s, r) => s + r.bookings, 0), sum);
+  const r = without.find((x) => x.voyageNumber === 'V0003E');
+  assert.deepEqual([r.roundNumber, r.roundName, r.roundStatus, r.totalTEU, r.totalFreight], ['R000001', 'One', 'Active', 5, 10.01]);
+});

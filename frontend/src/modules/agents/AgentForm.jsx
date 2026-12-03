@@ -86,8 +86,10 @@ export default function AgentForm({ id = null }) {
         portId: data.portId || null,
         countryId: data.countryId || null,
         cityId: data.cityId || null,
-        country: countries.find(c => c._id === data.countryId)?.name || data.country || null,
-        city: cities.find(c => c._id === data.cityId)?.name || (data.countryId ? null : data.city) || null,
+        // names come from the pickers (onChange item); the country / city lists they used to be looked up in were removed
+        // with the paged LocationPicker (2026-11-19), which made saving throw 'countries is not defined'
+        country: (data.countryId ? data.country : null) || null,
+        city: (data.cityId ? data.city : (data.countryId ? null : data.city)) || null,
         defaultCurrency: (data.defaultCurrency || 'USD').toUpperCase(),
         registrationNumber: data.registrationNumber?.trim() || null,
         taxId: data.taxId?.trim() || null,
@@ -159,11 +161,11 @@ export default function AgentForm({ id = null }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
             <Controller name="countryId" control={control} render={({ field }) => (
               <LocationPicker level="country" label="Country" value={field.value || ''} placeholder="Select country…" searchPlaceholder="Search country…"
-                onChange={(v) => { field.onChange(v); setValue('cityId', ''); }} />
+                onChange={(v, item) => { field.onChange(v); setValue('country', item?.name || ''); setValue('cityId', ''); setValue('city', ''); }} />
             )} />
             <Controller name="cityId" control={control} render={({ field }) => (
               <LocationPicker level="city" label="City" value={field.value || ''} placeholder={countryId ? 'Select city…' : 'Select a country first'} searchPlaceholder="Search city…"
-                parent={{ countryId }} disabled={!countryId} onChange={field.onChange} />
+                parent={{ countryId }} disabled={!countryId} onChange={(v, item) => { field.onChange(v); setValue('city', item?.name || ''); }} />
             )} />
             <div>
               <Controller name="portId" control={control} render={({ field }) => (

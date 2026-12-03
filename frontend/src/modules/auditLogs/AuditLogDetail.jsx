@@ -25,6 +25,7 @@ const ACTION_STYLE = {
 const MODULE_ROUTES = {
   services:       '/routes',
   invoiceServices: '/services',
+  bunkers: '/bunkers',
   accounting:     '/accounting',
   rounds:         '/rounds',
   voyages:        '/voyages',

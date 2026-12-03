@@ -13,8 +13,8 @@ If a statement here disagrees with the code, the code wins — fix the doc.
 | # | Doc | Covers |
 |---|-----|--------|
 | 00 | [architecture.md](00-architecture.md) | Stack, request pipeline, auth/CSRF/RBAC/audit, errors, money, round lock, numbering, cache, env |
-| 01 | [master-data.md](01-master-data.md) | Locations (+ library seed), invoice services, routes (liner services), vessels/agents (bank rows, AR account), agents/customers, container types (TEU), expense types/categories, partners (many bank rows), agreements, Accounting tab (6-digit chart) — aligned with Notion §11 |
-| 02 | [vessels.md](02-vessels.md) | Vessel schema (sections A–D), JV shares and lock, particulars PDF, redelivery alert, stats, delete guards |
+| 01 | [master-data.md](01-master-data.md) | Locations (+ library seed), invoice services, routes (liner services), vessels/agents (bank rows, AR account), agents/customers, container types (TEU), expense types/categories, bunkers (categories + items, 2026-12-03), partners (many bank rows), agreements, Accounting tab (6-digit chart) — aligned with Notion §11 |
+| 02 | [vessels.md](02-vessels.md) | Vessel schema (sections A–D), JV shares and lock, particulars PDF, Charter Party entries with their own contract + PDF (2026-12-03), redelivery alert, stats, delete guards |
 | 03 | [rounds-voyages.md](03-rounds-voyages.md) | Services/routes → rounds → voyages: schema, data flow, CRUD rules, status flows, route snapshot, capacity engine, round close (mirrored in Notion proposal §12) |
 | 04 | [bookings.md](04-bookings.md) | Layer 2 bookings, Layer 1 manual bookings, Excel import (3 types), discharge list |
 | 05 | [expenses.md](05-expenses.md) | Scope rules, PDA/FDA, posting to ledger, attachments |

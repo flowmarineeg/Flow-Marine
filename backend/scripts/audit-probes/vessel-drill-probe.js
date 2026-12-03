@@ -308,6 +308,69 @@ class Client {
       }
     }
   } else note('partner@logistics.com has no partner assigned or is not available: partner checks skipped');
+
+  // ── 7. vessel -> voyages (sprint bookings-vessel-voyage-2026-12-03, Sprint A) ─────────────────────────────
+  section('7. Bookings: vessel -> voyages (GET /bookings/vessel-voyages) and the vessel row round list');
+  const curRounds = await db.collection('rounds').find({ status: { $in: OPEN_ROUND }, closeStatus: { $ne: 'Closed' } }).project({ vesselId: 1 }).toArray();
+  const curVoyages = await db.collection('voyages').find({ roundId: { $in: curRounds.map((r) => r._id) }, status: { $in: OPEN_VOYAGE } }).project({ roundId: 1 }).toArray();
+  const vesselOfRound = new Map(curRounds.map((r) => [String(r._id), String(r.vesselId)]));
+  const listPath = (tab, voyageId, side) => (tab === 'estimated'
+    ? `/bookings/manual?voyageId=${voyageId}&lifecycle=${side}&limit=1`
+    : `/bookings?voyageId=${voyageId}&lifecycle=${side}&limit=1${tab === 'discharged' ? '&dischargeStatus=Discharged' : tab === 'remaining' ? '&dischargeStatus=Remaining' : ''}`);
+  let listChecks = 0;
+  for (const side of ['current', 'history']) {
+    for (const tab of TABS) {
+      const vs = await admin.get(`/bookings/vessel-summary?tab=${tab}&lifecycle=${side}&limit=100`);
+      const vrows = vs.data || [];
+      check(`${side}, ${tab}: vessel rows carry roundList${side === 'current' ? ' (Active / Planned rounds only)' : ''}`,
+        vs.status === 200 && vrows.every((v) => Array.isArray(v.roundList) && v.roundList.length === v.rounds && (side !== 'current' || v.roundList.every((r) => OPEN_ROUND.includes(r.status)))),
+        `${vs.status} ${vrows.length} rows`);
+      let addUp = true; let open = true; let inRounds = true; let zeroOk = true; let bad = '';
+      for (const v of vrows) {
+        const vv = await admin.get(`/bookings/vessel-voyages?tab=${tab}&lifecycle=${side}&vesselId=${v.vesselId}&limit=100`);
+        const rows = vv.data || [];
+        if (vv.status !== 200 || sumOf(rows, 'bookings') !== v.bookings || sumOf(rows, 'totalTEU') !== v.totalTEU || Math.abs(sumOf(rows, 'totalFreight') - v.totalFreight) > 0.01) {
+          addUp = false; bad = `${v.vesselName}: ${vv.status} bookings ${sumOf(rows, 'bookings')}/${v.bookings} teu ${sumOf(rows, 'totalTEU')}/${v.totalTEU}`;
+        }
+        if (side === 'current' && rows.some((r) => !OPEN_VOYAGE.includes(r.voyageStatus))) open = false;
+        if (rows.some((r) => !v.roundList.some((x) => String(x.roundId) === String(r.roundId)))) inRounds = false;
+        if (side === 'current' && (tab === 'estimated' || tab === 'operational')) { // every live voyage of the vessel is listed, 0 bookings included
+          const expect = curVoyages.filter((x) => vesselOfRound.get(String(x.roundId)) === String(v.vesselId)).map((x) => String(x._id)).sort();
+          if (!same(expect, rows.map((r) => String(r.voyageId)).sort())) { zeroOk = false; bad = bad || `${v.vesselName}: expected ${expect.length} live voyages, got ${rows.length}`; }
+        }
+        for (const r of rows.filter((x) => x.bookings > 0).slice(0, 2)) { // the booking list of a voyage = its row
+          const l = await admin.get(listPath(tab, r.voyageId, side));
+          listChecks++;
+          if (l.status !== 200 || l.body?.pagination?.total !== r.bookings) { addUp = false; bad = `${r.voyageNumber}: list ${l.status} total ${l.body?.pagination?.total} vs row ${r.bookings}`; }
+        }
+      }
+      check(`${side}, ${tab}: each vessel row = the sum of its voyage rows (bookings, TEU, freight) = the voyage lists`, addUp, bad);
+      if (side === 'current') {
+        check(`current, ${tab}: only Scheduled / Departed / In Transit / Arrived voyages`, open);
+        if (tab === 'estimated' || tab === 'operational') check(`current, ${tab}: every live voyage of each vessel is listed (0 bookings too), as the DB says`, zeroOk, bad);
+      }
+      check(`${side}, ${tab}: every voyage row belongs to a round in the vessel row's roundList`, inRounds);
+    }
+  }
+  note(`${listChecks} voyage lists compared with their rows`);
+  check('vessel-voyages without vesselId / bad vesselId / bad lifecycle / bad tab -> 400',
+    (await admin.get('/bookings/vessel-voyages?tab=estimated')).status === 400
+    && (await admin.get('/bookings/vessel-voyages?tab=estimated&vesselId=nope')).status === 400
+    && (await admin.get('/bookings/vessel-voyages?tab=estimated&vesselId=000000000000000000000000&lifecycle=nope')).status === 400
+    && (await admin.get('/bookings/vessel-voyages?tab=nope&vesselId=000000000000000000000000')).status === 400);
+  const unknown = await admin.get('/bookings/vessel-voyages?tab=estimated&lifecycle=current&vesselId=000000000000000000000000');
+  check('unknown vessel -> 200 with no rows', unknown.status === 200 && (unknown.data || []).length === 0);
+  check('vessel-voyages: no cookie -> 401', (await fetch(`${BASE}/bookings/vessel-voyages?tab=estimated&vesselId=x`)).status === 401);
+  if (partnerUser?.partnerId && partnerClient) {
+    let ok = true; let detail = '';
+    for (const tab of TABS) {
+      for (const v of ((await partnerClient.get(`/bookings/vessel-summary?tab=${tab}&lifecycle=current&limit=100`)).data || [])) {
+        const vv = await partnerClient.get(`/bookings/vessel-voyages?tab=${tab}&lifecycle=current&vesselId=${v.vesselId}`);
+        if (vv.status !== 200 || sumOf(vv.data || [], 'bookings') !== v.bookings || (vv.data || []).some((r) => r.bookings === 0)) { ok = false; detail = `${tab} ${v.vesselName}`; }
+      }
+    }
+    check('partner user: voyage rows add up to their vessel rows, no zero rows', ok, detail);
+  }
   await mongoose.disconnect();
   const failed = results.filter((x) => !x).length;
   console.log(`\n${results.length - failed}/${results.length} checks passed${failed ? `, ${failed} FAILED` : ''}`);

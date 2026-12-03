@@ -18,6 +18,8 @@ const validateCreate = [
   body('direction').isIn(VOYAGE_DIRECTION).withMessage(`Direction must be one of: ${VOYAGE_DIRECTION.join(', ')}`),
   body('fromLegKey').isString().notEmpty().withMessage('Start leg is required'),
   body('toLegKey').isString().notEmpty().withMessage('End leg is required'),
+  body('portCallKeys').optional().isArray({ min: 2, max: 200 }).withMessage('portCallKeys must be a list of at least 2 legs'),
+  body('portCallKeys.*').isString().notEmpty().withMessage('Each port call must be a round leg key'),
   body('portCalls').optional().isArray(),
   body('portCalls.*.legKey').isString().notEmpty(),
   body('portCalls.*.eta').optional({ nullable: true, checkFalsy: true }).isISO8601(),
@@ -49,4 +51,15 @@ const validateUpdate = [
   handle,
 ];
 
-module.exports = { validateCreate, validateUpdate };
+// ─── Validate a new port-call list (PUT /voyages/:id/port-calls, 2026-12-03) ──
+const validatePortCalls = [
+  body('portCallKeys').isArray({ min: 2, max: 200 }).withMessage('portCallKeys must be a list of at least 2 legs'),
+  body('portCallKeys.*').isString().notEmpty().withMessage('Each port call must be a round leg key'),
+  body('portCalls').optional().isArray(),
+  body('portCalls.*.legKey').isString().notEmpty(),
+  body('portCalls.*.eta').optional({ nullable: true, checkFalsy: true }).isISO8601(),
+  body('portCalls.*.etd').optional({ nullable: true, checkFalsy: true }).isISO8601(),
+  handle,
+];
+
+module.exports = { validateCreate, validateUpdate, validatePortCalls };

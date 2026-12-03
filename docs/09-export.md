@@ -13,8 +13,9 @@ Both go through `rbac('export')` then `checkModuleExportPermission`: the caller 
 ## Exportable modules (`ALLOWED_MODULES` = keys of `COLUMNS`)
 `vessels, agents, containerTypes, expenseTypes, services, rounds, voyages, bookings (Layer 2), manualBookings (Layer 1), expenses, invoices, tracking, auditLogs`.
 Not exportable: users, roles, locations, partners, ledger, agent accounts.
-> `bookings` and `manualBookings` also accept `filters.roundId` (2026-11-23): all voyages of that round; an explicit `filters.voyageId` wins. Used by the Bookings page level-3 Export button.
+> `bookings` and `manualBookings` also accept `filters.roundId` (2026-11-23): all voyages of that round; an explicit `filters.voyageId` wins. Used by old `?round=` links of the Bookings page. Since 2026-12-03 the Bookings page Export sends the opened `voyageId` (level 3) and always `filters.lifecycle` (`current` in Operations, `history` in History), so the file holds the same side as the screen; on levels 1-2 it is every booking of that side (search, partner and the opened vessel are still not applied, an older limit).
 > `manualBookings` is not an RBAC module; its export is governed by the `bookings` `export` permission (audit F-08, fixed 2026-10-25).
+> **Estimate sheet layout (2026-12-03):** the estimate Excel **import** and the Estimated table use the planner's sheet layout (Customer, Confirm/Prospect, Comm, Type, POL, POD, 20', 40', TEU, Tonnage; see [04](04-bookings.md) "Estimate Excel import"). The `manualBookings` **export is unchanged**: one row per estimate with its totals (Booking Number, Voyage, Agent, POL, POD, Total Units, Total TEU, Total Freight, Remarks, Status, ...), not the 20' / 40' / tonnage columns. An export in the sheet layout was optional in the estimate-import plan and is **not built**.
 
 ## Output
 - Filename `{module}-export-{YYYY-MM-DD}.xlsx`; header `X-Export-Count`.

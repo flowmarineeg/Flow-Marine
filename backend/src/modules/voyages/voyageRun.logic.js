@@ -135,7 +135,50 @@ const mergePortCallDates = (portCalls, patch) => {
   });
 };
 
+// ─── Custom port calls (owner 2026-12-03, sprint voyage-port-calls) ───────────────────────────────────────────
+// The user may pick the voyage's calls among the ROUND'S LEGS (D1): any subset, any order, each leg at most once,
+// first = the start leg and last = the end leg (D2). keys = the ordered legKeys.
+const buildCustomPortCalls = (legs, fromKey, toKey, keys) => {
+  if (!Array.isArray(keys) || keys.length < 2) throw bad('A voyage needs at least 2 port calls');
+  const byKey = new Map(sortLegs(legs).map((l) => [l.legKey, l]));
+  if (!byKey.has(fromKey)) throw bad('Start leg is not on the round route');
+  if (!byKey.has(toKey)) throw bad('End leg is not on the round route');
+  const seen = new Set();
+  const calls = keys.map((k, i) => {
+    if (typeof k !== 'string' || !byKey.has(k)) throw bad(`Port call ${i + 1} is not a leg of this round`);
+    if (seen.has(k)) throw bad(`Port call ${i + 1}: a round leg can be called only once in a voyage`);
+    seen.add(k);
+    const l = byKey.get(k);
+    return { legKey: l.legKey, portId: l.portId, portName: l.portName || null, portCode: l.portCode || null, eta: null, etd: null };
+  });
+  if (keys[0] !== fromKey) throw bad('The first port call must be the start port');
+  if (keys[keys.length - 1] !== toKey) throw bad('The last port call must be the end port');
+  for (let k = 0; k < calls.length - 1; k++) {
+    if (String(calls[k].portId) === String(calls[k + 1].portId)) throw bad(`Port calls ${k + 1} and ${k + 2} are the same port`);
+  }
+  return calls;
+};
+
+/** True when the ordered keys differ from the plain run start -> end over the legs (a customised voyage). */
+const isCustomRun = (legs, fromKey, toKey, keys) => {
+  const plain = buildPortCalls(legs, fromKey, toKey).map((c) => c.legKey);
+  return plain.length !== keys.length || plain.some((k, i) => k !== keys[i]);
+};
+
+/**
+ * Bookings that a new call list would break: their POL or POD would leave the voyage, or come in the wrong order.
+ * bookings: [{ ref, polId, podId, polLegKey?, podLegKey? }]; match = voyageMatch.logic.matchRun.
+ */
+const bookingsOffCalls = (calls, bookings, match) => (bookings || []).filter((b) => !match(calls, b.polId, b.podId, { polLegKey: b.polLegKey || undefined, podLegKey: b.podLegKey || undefined }));
+
+/** Keep the stored dates of calls that stay (by legKey); new calls start without dates. */
+const carryCallDates = (calls, oldCalls) => {
+  const old = new Map((oldCalls || []).map((c) => [c.legKey, c]));
+  return calls.map((c) => ({ ...c, eta: old.get(c.legKey)?.eta || null, etd: old.get(c.legKey)?.etd || null }));
+};
+
 module.exports = {
   DIRECTION_LETTER, directionLetter, formatVoyageNumber, buildPortCalls, legRange,
   overlapWarnings, legsChangeWarnings, staleBookingWarnings, mergePortCallDates,
+  buildCustomPortCalls, isCustomRun, bookingsOffCalls, carryCallDates,
 };

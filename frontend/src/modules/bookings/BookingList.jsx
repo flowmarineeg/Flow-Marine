@@ -22,7 +22,7 @@ import FormPage         from '@/components/ui/FormPage';
 import ExportButton  from '@/components/ui/ExportButton';
 import BookingForm   from '@/modules/bookings/BookingForm';
 import BookingVesselList from '@/modules/bookings/BookingVesselList';
-import BookingRoundList  from '@/modules/bookings/BookingRoundList';
+import BookingVoyageList from '@/modules/bookings/BookingVoyageList';
 import DrillCrumb        from '@/components/ui/DrillCrumb';
 import BookingsTable from '@/modules/bookings/BookingsTable';
 import ManualBookingsTable from '@/modules/bookings/ManualBookingsTable';
@@ -31,7 +31,7 @@ import { withBack } from '@/utils/historyBack';
 
 const fmt      = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
-// URL <-> section keys. The section lives in the URL (?tab=&vessel=&round=&voyage=&closed=) so Back goes one level up.
+// URL <-> section keys. The section lives in the URL (?tab=&vessel=&voyage=, old links also &round=) so Back goes one level up.
 const URL_TO_TAB = { estimated: 'manual', operational: 'detail', discharged: 'discharged', remaining: 'remaining' };
 const TAB_TO_URL = { manual: 'estimated', detail: 'operational', discharged: 'discharged', remaining: 'remaining' };
 
@@ -49,10 +49,12 @@ export default function BookingList({ lifecycle }) {
   const vesselId   = searchParams.get('vessel') || '';
   const roundId    = searchParams.get('round') || '';
   const voyageFilter = searchParams.get('voyage') || '';
-  const closedRaw  = searchParams.get('closed');
-  // "Include completed rounds": ON by default for Discharged / Remaining, OFF for Estimated / Operational (owner decision D6)
-  const includeClosed = closedRaw === '1' ? true : closedRaw === '0' ? false : (summaryTab === 'discharged' || summaryTab === 'remaining');
-  const level = roundId ? 3 : vesselId ? 2 : 1;
+  // 2026-12-03 (owner): Operations shows only current work (Planned / Active rounds, Scheduled / Departed / In Transit /
+  // Arrived voyages) in all four sections; finished work is under History. So the old "Include completed rounds" toggle
+  // is gone and every request carries a lifecycle.
+  const lc = lifecycle || 'current';
+  // Levels: 1 vessels, 2 voyages of ?vessel=, 3 booking rows of ?voyage=. An old ?round= link still opens that round's rows.
+  const level = (roundId || voyageFilter) ? 3 : vesselId ? 2 : 1;
   const go = (patch) => {
     const p = new URLSearchParams(searchParams.toString());
     if (isHistory) p.set('view', 'bookings');
@@ -97,9 +99,9 @@ export default function BookingList({ lifecycle }) {
   // pattern for "reset state when a value changes") rather than in a
   // useEffect, which would cost an extra render-after-commit and trip the
   // react-hooks/set-state-in-effect lint rule.
-  const [prevActiveTab, setPrevActiveTab] = useState(activeTab + '|' + roundId);
-  if (activeTab + '|' + roundId !== prevActiveTab) {
-    setPrevActiveTab(activeTab + '|' + roundId);
+  const [prevActiveTab, setPrevActiveTab] = useState(activeTab + '|' + roundId + '|' + voyageFilter);
+  if (activeTab + '|' + roundId + '|' + voyageFilter !== prevActiveTab) {
+    setPrevActiveTab(activeTab + '|' + roundId + '|' + voyageFilter);
     setSelected([]);
     setManualSelected([]);
     setPage(1);
@@ -110,16 +112,16 @@ export default function BookingList({ lifecycle }) {
   // share this same query/table, just scoped by dischargeStatus.
   const dischargeStatusParam = activeTab === 'discharged' ? 'Discharged' : activeTab === 'remaining' ? 'Remaining' : '';
   const { data, isLoading } = useQuery({
-    queryKey: ['bookings', page, search, status, roundId, voyageFilter, agentId, partnerId, dischargeStatusParam, lifecycle || 'all'],
-    queryFn:  () => bookingsService.list({ page, limit: 20, search, status, roundId, voyageId: voyageFilter, agentId, partnerId, dischargeStatus: dischargeStatusParam, lifecycle }).then(r => r.data),
-    enabled:  ['detail', 'discharged', 'remaining'].includes(activeTab) && !!roundId,
+    queryKey: ['bookings', page, search, status, roundId, voyageFilter, agentId, partnerId, dischargeStatusParam, lc],
+    queryFn:  () => bookingsService.list({ page, limit: 20, search, status, roundId, voyageId: voyageFilter, agentId, partnerId, dischargeStatus: dischargeStatusParam, lifecycle: lc }).then(r => r.data),
+    enabled:  ['detail', 'discharged', 'remaining'].includes(activeTab) && level === 3,
   });
 
   // Layer 1 — Manual Bookings
   const { data: manualData, isLoading: manualLoading } = useQuery({
-    queryKey: ['manual-bookings', manualPage, manualSearch, manualStatus, roundId, voyageFilter, manualAgentId, partnerId, manualKind, lifecycle || 'all'],
-    queryFn:  () => bookingsService.listManual({ page: manualPage, limit: 20, search: manualSearch, status: manualStatus, roundId, voyageId: voyageFilter, agentId: manualAgentId, partnerId, kind: manualKind, lifecycle }).then(r => r.data),
-    enabled:  activeTab === 'manual' && !!roundId,
+    queryKey: ['manual-bookings', manualPage, manualSearch, manualStatus, roundId, voyageFilter, manualAgentId, partnerId, manualKind, lc],
+    queryFn:  () => bookingsService.listManual({ page: manualPage, limit: 20, search: manualSearch, status: manualStatus, roundId, voyageId: voyageFilter, agentId: manualAgentId, partnerId, kind: manualKind, lifecycle: lc }).then(r => r.data),
+    enabled:  activeTab === 'manual' && level === 3,
   });
 
   // Partner users only reach /bookings, so every pick-list comes from the lookups endpoint.
@@ -128,46 +130,52 @@ export default function BookingList({ lifecycle }) {
   const agents        = lookups.agents;
   const partners      = lookups.partners;
 
-  // Names for the breadcrumb on levels 2 and 3 (any round of the vessel, completed ones too, so a deep link always resolves).
+  // Names for the breadcrumb. Voyage mode (?vessel=&voyage=): the vessel's voyage rows (same request as level 2 without
+  // the search filters). Old ?round= links: the round summary as before.
+  const ctxVoyQ = useQuery({
+    queryKey: ['booking-ctx-voyages', summaryTab, vesselId, lc],
+    queryFn:  () => bookingsService.vesselVoyages({ tab: summaryTab, vesselId, lifecycle: lc, limit: 100 }).then(r => r.data),
+    enabled:  level > 1 && !!vesselId && !roundId,
+    staleTime: 60 * 1000,
+  });
   const ctxQ = useQuery({
-    queryKey: ['booking-ctx', summaryTab, vesselId, roundId, lifecycle || 'all'],
-    queryFn:  () => bookingsService.roundSummary({ tab: summaryTab, ...(roundId ? { roundId } : { vesselId }), includeClosed: 1, lifecycle, limit: 100 }).then(r => r.data.data),
-    enabled:  level > 1,
+    queryKey: ['booking-ctx', summaryTab, vesselId, roundId, lc],
+    queryFn:  () => bookingsService.roundSummary({ tab: summaryTab, roundId, lifecycle: lc, limit: 100 }).then(r => r.data.data),
+    enabled:  !!roundId,
     staleTime: 60 * 1000,
   });
   const ctxRound  = ctxQ.data?.find(r => r.roundId === roundId) || null;
-  const ctxVessel = ctxQ.data?.[0] || null;
+  const ctxVoyage = (ctxVoyQ.data?.data || []).find(v => String(v.voyageId) === voyageFilter) || null;
+  const ctxVesselName = ctxVoyQ.data?.pagination?.vessel?.vesselName || ctxQ.data?.[0]?.vesselName || null;
   const crumbVesselId = vesselId || ctxRound?.vesselId || '';
 
-  // Voyage filter on level 3: the voyages of the opened round (staff only; partner users cannot read voyages).
+  // Old ?round= links only: a voyage filter over the voyages of that round (staff only; partner users cannot read voyages).
   const canListVoyages = !isPartnerUser && can('voyages', 'read');
   const { data: roundVoyages } = useQuery({
     queryKey: ['round-voyages-filter', roundId],
     queryFn:  () => voyagesService.list({ roundId, limit: 200 }).then(r => r.data.data),
-    enabled:  level === 3 && canListVoyages,
+    enabled:  !!roundId && canListVoyages,
     staleTime: 60 * 1000,
   });
 
+  const voyageCrumb = ctxVoyage
+    ? `${ctxVoyage.voyageNumber}${ctxVoyage.voyageName ? ` — ${ctxVoyage.voyageName}` : ''} · ${ctxVoyage.roundNumber}${ctxVoyage.roundName ? ` ${ctxVoyage.roundName}` : ''}`
+    : 'Voyage';
   const crumb = level === 1 ? null : (
     <DrillCrumb items={[
       { label: 'Vessels', onClick: () => go({ vessel: null, round: null, voyage: null }) },
       level === 3 && crumbVesselId
-        ? { label: ctxVessel?.vesselName || 'Vessel', onClick: () => go({ vessel: crumbVesselId, round: null, voyage: null }) }
-        : { label: ctxVessel?.vesselName || 'Vessel' },
-      ...(level === 3 ? [{ label: ctxRound ? `${ctxRound.roundNumber}${ctxRound.roundName ? ` — ${ctxRound.roundName}` : ''}` : 'Round' }] : []),
+        ? { label: ctxVesselName || 'Vessel', onClick: () => go({ vessel: crumbVesselId, round: null, voyage: null }) }
+        : { label: ctxVesselName || 'Vessel' },
+      ...(level === 3 ? [{ label: roundId ? (ctxRound ? `${ctxRound.roundNumber}${ctxRound.roundName ? ` — ${ctxRound.roundName}` : ''}` : 'Round') : voyageCrumb }] : []),
     ]} />
   );
+  // the round the Import Estimated button opens with
+  const openRoundId = roundId || ctxVoyage?.roundId || '';
 
   const sc = 'text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-700 focus:outline-none focus:border-teal-500 cursor-pointer';
 
-  // The same search / agent / partner / status narrow the vessel and round rows as the table below
-  const closedToggle = !isHistory && (
-    <label className="flex items-center gap-1.5 text-[13px] text-gray-600 cursor-pointer select-none">
-      <input type="checkbox" checked={includeClosed} onChange={e => go({ closed: e.target.checked ? '1' : '0' })} className="w-3.5 h-3.5 cursor-pointer accent-teal-600" />
-      Include completed rounds
-    </label>
-  );
-  const voyageSelect = level === 3 && canListVoyages && (
+  const voyageSelect = !!roundId && canListVoyages && (
     <select value={voyageFilter} onChange={e => { go({ voyage: e.target.value }); setPage(1); setManualPage(1); }} className={sc}>
       <option value="">All voyages of the round</option>
       {(roundVoyages || []).map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
@@ -277,6 +285,9 @@ export default function BookingList({ lifecycle }) {
               {can('bookings', 'import') && (
                 <Button variant="secondary" onClick={() => router.push('/bookings/import')}>↑ Import</Button>
               )}
+              {can('bookings', 'import') && (
+                <Button variant="secondary" onClick={() => router.push(`/bookings/import-estimate${openRoundId ? `?round=${openRoundId}` : ''}`)} title="Import estimated bookings from an Excel sheet">↑ Import Estimated</Button>
+              )}
               <div className="flex">
                 <Button onClick={() => setModal('create')}>+ New Booking</Button>
                 <Button
@@ -321,7 +332,7 @@ export default function BookingList({ lifecycle }) {
           <div className="flex-1 min-w-[200px]">
             <SearchBar value={search} onChange={v => { setSearch(v); setPage(1); setSelected([]); }} placeholder="Search booking no, shipper, consignee…" />
           </div>
-          {level < 3 ? closedToggle : voyageSelect}
+          {voyageSelect}
           <select value={agentId} onChange={e => { setAgentId(e.target.value); setPage(1); }} className={sc}>
             <option value="">All Agents</option>
             {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode}</option>)}
@@ -336,7 +347,7 @@ export default function BookingList({ lifecycle }) {
             <option value="">All Statuses</option>
             {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          {!isPartnerUser && <ExportButton module="bookings" filters={{ roundId, voyageId: voyageFilter, agentId, status, lifecycle }} selectedIds={selected} onClear={() => setSelected([])} />}
+          {!isPartnerUser && <ExportButton module="bookings" filters={{ roundId, voyageId: voyageFilter, agentId, status, lifecycle: lc }} selectedIds={selected} onClear={() => setSelected([])} />}
           {/* Sprint 047 — bulk delete */}
           {!isHistory && selected.length > 0 && can('bookings', 'delete') && (
             <Button variant="danger" size="sm" onClick={() => setBulkConfirm(true)}>
@@ -361,22 +372,20 @@ export default function BookingList({ lifecycle }) {
           {crumb}
           {level === 1 ? (
             <BookingVesselList
-              key={`${summaryTab}|${search}|${agentId}|${partnerId}|${status}|${includeClosed}`}
+              key={`${summaryTab}|${search}|${agentId}|${partnerId}|${status}`}
               tab={summaryTab}
               filters={{ search, agentId, partnerId, status }}
-              includeClosed={includeClosed}
-              lifecycle={lifecycle}
+              lifecycle={lc}
               onOpen={(r) => go({ vessel: r.vesselId, round: null, voyage: null })}
             />
           ) : (
-            <BookingRoundList
-              key={`${summaryTab}|${vesselId}|${search}|${agentId}|${partnerId}|${status}|${includeClosed}`}
+            <BookingVoyageList
+              key={`${summaryTab}|${vesselId}|${search}|${agentId}|${partnerId}|${status}`}
               tab={summaryTab}
               vesselId={vesselId}
               filters={{ search, agentId, partnerId, status }}
-              includeClosed={includeClosed}
-              lifecycle={lifecycle}
-              onOpen={(r) => go({ vessel: vesselId, round: r.roundId, voyage: null })}
+              lifecycle={lc}
+              onOpen={(r) => go({ vessel: vesselId, round: null, voyage: r.voyageId })}
             />
           )}
         </>) : (<>
@@ -390,7 +399,7 @@ export default function BookingList({ lifecycle }) {
             <EmptyState
               title={activeTab === 'discharged' ? 'No discharged bookings found' : activeTab === 'remaining' ? 'No remaining bookings found' : 'No bookings found'}
               message={
-                isHistory ? 'No history bookings in this round match.' :
+                isHistory ? `No history bookings ${roundId ? 'in this round' : 'on this voyage'} match.` :
                 activeTab === 'discharged'
                   ? 'Bookings appear here once a Discharge import matches their container on this voyage.'
                   : activeTab === 'remaining'
@@ -431,7 +440,7 @@ export default function BookingList({ lifecycle }) {
           <div className="flex-1 min-w-[200px]">
             <SearchBar value={manualSearch} onChange={v => { setManualSearch(v); setManualPage(1); }} placeholder="Search MB-number…" />
           </div>
-          {level < 3 ? closedToggle : voyageSelect}
+          {voyageSelect}
           <select value={manualAgentId} onChange={e => { setManualAgentId(e.target.value); setManualPage(1); }} className={sc}>
             <option value="">All Agents</option>
             {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode}</option>)}
@@ -445,7 +454,7 @@ export default function BookingList({ lifecycle }) {
             <option value="">All Statuses</option>
             {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          {!isPartnerUser && <ExportButton module="manualBookings" filters={{ roundId, voyageId: voyageFilter, agentId: manualAgentId, status: manualStatus, lifecycle }} selectedIds={[]} />}
+          {!isPartnerUser && <ExportButton module="manualBookings" filters={{ roundId, voyageId: voyageFilter, agentId: manualAgentId, status: manualStatus, lifecycle: lc }} selectedIds={[]} />}
           {/* Sprint 047 — bulk delete */}
           {!isHistory && manualSelected.length > 0 && can('bookings', 'delete') && (
             <Button variant="danger" size="sm" onClick={() => setManualBulkConfirm(true)}>
@@ -458,22 +467,20 @@ export default function BookingList({ lifecycle }) {
           {crumb}
           {level === 1 ? (
             <BookingVesselList
-              key={`manual|${manualSearch}|${manualAgentId}|${partnerId}|${manualStatus}|${includeClosed}`}
+              key={`manual|${manualSearch}|${manualAgentId}|${partnerId}|${manualStatus}`}
               tab="estimated"
               filters={{ search: manualSearch, agentId: manualAgentId, partnerId, status: manualStatus }}
-              includeClosed={includeClosed}
-              lifecycle={lifecycle}
+              lifecycle={lc}
               onOpen={(r) => go({ vessel: r.vesselId, round: null, voyage: null })}
             />
           ) : (
-            <BookingRoundList
-              key={`manual|${vesselId}|${manualSearch}|${manualAgentId}|${partnerId}|${manualStatus}|${includeClosed}`}
+            <BookingVoyageList
+              key={`manual|${vesselId}|${manualSearch}|${manualAgentId}|${partnerId}|${manualStatus}`}
               tab="estimated"
               vesselId={vesselId}
               filters={{ search: manualSearch, agentId: manualAgentId, partnerId, status: manualStatus }}
-              includeClosed={includeClosed}
-              lifecycle={lifecycle}
-              onOpen={(r) => go({ vessel: vesselId, round: r.roundId, voyage: null })}
+              lifecycle={lc}
+              onOpen={(r) => go({ vessel: vesselId, round: null, voyage: r.voyageId })}
             />
           )}
         </>) : (<>
@@ -483,7 +490,7 @@ export default function BookingList({ lifecycle }) {
           {manualLoading ? (
             <LoadingSpinner fullPage />
           ) : !manualBookings.length ? (
-            <EmptyState title="No estimated bookings found" message={isHistory ? 'No history bookings in this round match.' : 'Create an estimated booking to record commercial cargo reservations before container numbers are available.'} />
+            <EmptyState title="No estimated bookings found" message={isHistory ? `No history bookings ${roundId ? 'in this round' : 'on this voyage'} match.` : 'Create an estimated booking to record commercial cargo reservations before container numbers are available.'} />
           ) : (
             <ManualBookingsTable
               rows={manualBookings}

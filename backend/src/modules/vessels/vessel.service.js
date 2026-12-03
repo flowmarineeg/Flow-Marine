@@ -19,20 +19,43 @@ const deleteParticularsFile = (url) => {
   if (fs.existsSync(p)) { try { fs.unlinkSync(p); } catch (_) { /* best-effort */ } }
 };
 
-/** API body -> storable fields: decimal hire rate becomes integer minor units. */
-const prepare = (data, by = null, existingHistory = []) => {
+const CHARTER_FILE_DIR = path.join(__dirname, '../../uploads/vessels/charter');
+const deleteCharterFile = (url) => {
+  if (!url) return;
+  const p = path.join(CHARTER_FILE_DIR, path.basename(url));
+  if (fs.existsSync(p)) { try { fs.unlinkSync(p); } catch (_) { /* best-effort */ } }
+};
+
+/**
+ * API body -> storable fields: decimal hire rate becomes integer minor units. `existing` = the stored vessel (update).
+ * charterHistory: kept entries keep who / when added and their C/P PDF (server-owned); the newest entry sets the
+ * current dates (charterStartDate = its delivery date or null, owner D2 2026-12-03) and, for a chartered vessel, the
+ * owner / hire rate / contacts / description (owner D1). `removedFiles` lists PDFs of entries no longer sent.
+ */
+const prepare = (data, by = null, existing = null) => {
   const d = { ...data };
+  const removedFiles = [];
   if ('charterHistory' in d) {
     let entries;
     try { entries = L.prepareCharterHistory(d.charterHistory); } catch (e) { throw { status: 400, message: e.message }; }
-    const old = new Map((existingHistory || []).map((e) => [String(e._id), e]));
+    const old = new Map((existing?.charterHistory || []).map((e) => [String(e._id), e]));
     d.charterHistory = entries.map((e) => {
       const prev = e._id && old.get(String(e._id));
-      return prev ? { ...e, addedBy: prev.addedBy, createdAt: prev.createdAt } : { ...e, _id: undefined, addedBy: by };
+      return prev
+        ? { ...e, addedBy: prev.addedBy, createdAt: prev.createdAt, contractFileUrl: prev.contractFileUrl || null, contractOriginalName: prev.contractOriginalName || null }
+        : { ...e, _id: undefined, addedBy: by, contractFileUrl: null, contractOriginalName: null };
     });
+    const kept = new Set(d.charterHistory.filter((e) => e._id).map((e) => String(e._id)));
+    for (const [id, e] of old) if (!kept.has(id) && e.contractFileUrl) removedFiles.push(e.contractFileUrl);
     const last = L.latestCharter(d.charterHistory);   // newest entry drives the current dates
-    d.charterStartDate = last ? last.deliveryDate : null;
+    d.charterStartDate = last ? (last.deliveryDate || null) : null;
     d.charterEndDate = last ? last.redeliveryDate : null;
+    const ownershipType = d.ownershipType ?? existing?.ownershipType;
+    if (L.CHARTER_TYPES.includes(ownershipType)) {
+      // the contract lives in the C/P entry: the vessel shows the newest entry's values (the body's own are ignored)
+      for (const k of ['ownerName', 'defaultDailyHireRate', 'ownerContacts', 'ownershipDescription']) delete d[k];
+      Object.assign(d, L.contractFromEntry(last));
+    }
   }
   if ('defaultDailyHireRate' in d) {
     try { d.defaultDailyHireRateMinor = L.hireRateToMinor(d.defaultDailyHireRate); } catch (_) {
@@ -40,6 +63,7 @@ const prepare = (data, by = null, existingHistory = []) => {
     }
     delete d.defaultDailyHireRate;
   }
+  Object.defineProperty(d, 'removedFiles', { value: removedFiles, enumerable: false });
   return d;
 };
 
@@ -128,7 +152,8 @@ const update = async (id, data, updatedBy) => {
   }
 
   const { shares, ...rest } = data;
-  const fields = pickFields(Vessel, prepare(rest, updatedBy, vessel.charterHistory), SERVER_OWNED);
+  const prepared = prepare(rest, updatedBy, vessel);
+  const fields = pickFields(Vessel, prepared, SERVER_OWNED);
   assertMasterRules({ ...vessel.toObject(), ...fields });
   const cleanShares = checkShares(shares);
 
@@ -138,6 +163,7 @@ const update = async (id, data, updatedBy) => {
     await vessel.save({ session });
     if (cleanShares) await partnerSvc.setShares(vessel._id, cleanShares, updatedBy, { session });
   });
+  prepared.removedFiles.forEach(deleteCharterFile); // PDFs of C/P entries the save dropped, once the save is in
   return L.present(vessel.toObject());
 };
 
@@ -160,6 +186,47 @@ const clearParticulars = async (id, updatedBy) => {
   vessel.particularsFileUrl = null; vessel.particularsOriginalName = null; vessel.updatedBy = updatedBy;
   await vessel.save();
   return L.present(vessel.toObject());
+};
+
+// ─── Charter Party PDF, one per C/P entry (2026-12-03) ─────────────────────────
+const findEntry = (vessel, entryId) => (vessel.charterHistory || []).find((e) => String(e._id) === String(entryId));
+
+const setCharterFile = async (id, entryId, file, updatedBy) => {
+  const drop = () => { if (fs.existsSync(file.path)) fs.unlinkSync(file.path); };
+  const vessel = mongoose.isValidObjectId(id) ? await Vessel.findById(id) : null;
+  if (!vessel) { drop(); throw { status: 404, message: 'Vessel not found' }; }
+  const entry = findEntry(vessel, entryId);
+  if (!entry) { drop(); throw { status: 404, message: 'Charter party entry not found' }; }
+  const oldUrl = entry.contractFileUrl;
+  entry.contractFileUrl = '/uploads/vessels/charter/' + file.filename;
+  entry.contractOriginalName = file.originalname;
+  vessel.updatedBy = updatedBy;
+  await vessel.save();
+  deleteCharterFile(oldUrl); // the replaced file, once the new one is recorded
+  return L.present(vessel.toObject());
+};
+
+const clearCharterFile = async (id, entryId, updatedBy) => {
+  const vessel = mongoose.isValidObjectId(id) ? await Vessel.findById(id) : null;
+  if (!vessel) throw { status: 404, message: 'Vessel not found' };
+  const entry = findEntry(vessel, entryId);
+  if (!entry) throw { status: 404, message: 'Charter party entry not found' };
+  const oldUrl = entry.contractFileUrl;
+  entry.contractFileUrl = null; entry.contractOriginalName = null; vessel.updatedBy = updatedBy;
+  await vessel.save();
+  deleteCharterFile(oldUrl);
+  return L.present(vessel.toObject());
+};
+
+const getCharterFilePath = async (id, entryId) => {
+  const vessel = mongoose.isValidObjectId(id) ? await Vessel.findById(id).lean() : null;
+  if (!vessel) throw { status: 404, message: 'Vessel not found' };
+  const entry = findEntry(vessel, entryId);
+  if (!entry) throw { status: 404, message: 'Charter party entry not found' };
+  if (!entry.contractFileUrl) throw { status: 404, message: 'No PDF for this charter party entry' };
+  const absPath = path.join(CHARTER_FILE_DIR, path.basename(entry.contractFileUrl));
+  if (!fs.existsSync(absPath)) throw { status: 404, message: 'Charter party PDF is missing on disk' };
+  return { absPath, originalName: entry.contractOriginalName || 'charter-party.pdf' };
 };
 
 const getParticularsPath = async (id) => {
@@ -185,6 +252,7 @@ const hardDelete = async (id) => {
 
   await Vessel.findByIdAndDelete(id);
   deleteParticularsFile(vessel.particularsFileUrl);
+  (vessel.charterHistory || []).forEach((e) => deleteCharterFile(e.contractFileUrl));
 };
 
 const getAll = async (filters = {}, selectedIds = []) => {
@@ -361,4 +429,4 @@ const getVesselStats = async (id) => {
   };
 };
 
-module.exports = { list, getById, getVesselStats, create, update, hardDelete, getAll, setParticulars, clearParticulars, getParticularsPath };
+module.exports = { list, getById, getVesselStats, create, update, hardDelete, getAll, setParticulars, clearParticulars, getParticularsPath, setCharterFile, clearCharterFile, getCharterFilePath };

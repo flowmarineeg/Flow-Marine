@@ -49,13 +49,13 @@ const MODULE_LABELS = {
   services: 'Routes (liner services)', routes: 'Route legs', rounds: 'Rounds', voyages: 'Voyages',
   bookings: 'Bookings', expenses: 'Expenses', invoices: 'Invoices',
   tracking: 'Tracking', reports: 'Reports', export: 'Export', auditLogs: 'Audit Logs',
-  partners: 'Partners', ledger: 'Ledger', accounting: 'Accounting (chart of accounts)', invoiceServices: 'Invoice Services',
+  partners: 'Partners', ledger: 'Ledger', accounting: 'Accounting (chart of accounts)', invoiceServices: 'Invoice Services', bunkers: 'Bunkers',
 };
 
 const MODULE_GROUPS = {
   'Core':       ['users', 'roles', 'auditLogs'],
   'Operations': ['rounds', 'voyages', 'bookings', 'expenses', 'invoices', 'tracking'],
-  'Masters':    ['vessels', 'agents', 'customers', 'locations', 'containerTypes', 'expenseTypes', 'invoiceServices', 'services', 'routes'],
+  'Masters':    ['vessels', 'agents', 'customers', 'locations', 'containerTypes', 'expenseTypes', 'bunkers', 'invoiceServices', 'services', 'routes'],
   'Analytics':  ['reports', 'export'],
   'Accounting (V2)': ['partners', 'ledger', 'accounting'],
 };

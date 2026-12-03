@@ -153,15 +153,20 @@ const rollupRounds = ({ rounds, voyages, totals, zeroRows, countOnlyWithRows = f
   return out.sort(roundOrder);
 };
 
-/** One row per vessel from the round rows; `vessels` = Map(vesselId -> {vesselCode, vesselName}). Sorted by vessel name. */
+/**
+ * One row per vessel from the round rows; `vessels` = Map(vesselId -> {vesselCode, vesselName}). Sorted by vessel name.
+ * `roundList` (2026-12-03, owner: "view active and planned") = the vessel's rounds on this page, in round order (Active
+ * first, then by start date): what the vessel row shows instead of the round / voyage counts.
+ */
 const rollupVessels = (roundRows, vessels) => {
   const out = new Map();
   for (const r of roundRows) {
     const k = String(r.vesselId);
     const v = vessels.get(k);
     if (!v) continue; // a round without a vessel record cannot be shown
-    const cur = out.get(k) || { vesselId: r.vesselId, vesselCode: v.vesselCode, vesselName: v.vesselName, rounds: 0, voyages: 0, bookings: 0, totalTEU: 0, totalFreight: 0 };
+    const cur = out.get(k) || { vesselId: r.vesselId, vesselCode: v.vesselCode, vesselName: v.vesselName, rounds: 0, voyages: 0, bookings: 0, totalTEU: 0, totalFreight: 0, roundList: [] };
     cur.rounds += 1; cur.voyages += r.voyages; cur.bookings += r.bookings; cur.totalTEU += r.totalTEU; cur.totalFreight += r.totalFreight;
+    cur.roundList.push({ roundId: r.roundId, roundNumber: r.roundNumber, roundName: r.roundName, status: r.roundStatus });
     out.set(k, cur);
   }
   return [...out.values()]
@@ -169,4 +174,36 @@ const rollupVessels = (roundRows, vessels) => {
     .sort((a, b) => String(a.vesselName).localeCompare(String(b.vesselName)) || String(a.vesselId).localeCompare(String(b.vesselId)));
 };
 
-module.exports = { TABS, STATUSES, portFilter, roundStatusesFor, parseIncludeClosed, wantsZeroRows, rollupRounds, rollupVessels, summariseEstimated, summariseOperational, summariseByStatus, portMatch, sortRows, money };
+// ── Vessel -> voyage rows (sprint bookings-vessel-voyage-2026-12-03, Sprint A) ─────────────────────────────────────
+// Level 2 of the Bookings page = the voyages of a vessel. Built from the SAME voyage set and per-voyage totals as the
+// round / vessel rows, so a vessel row = the sum of its voyage rows = the booking list of each voyage.
+const VOYAGE_RANK = { Departed: 0, 'In Transit': 0, Arrived: 0, Scheduled: 1, Completed: 2, Cancelled: 3 };
+
+/**
+ * voyages: [{_id, roundId, status, voyageNumber, voyageName, direction, etd, eta, polId, podId}],
+ * rounds: [{_id, roundNumber, roundName, status}], totals: Map(voyageId -> {bookings, totalFreight, totalTEU}).
+ * A voyage is kept when it has bookings, or (zeroRows) when it is not Cancelled. Order: under way (Departed / In Transit /
+ * Arrived) first, then Scheduled, Completed, Cancelled; then departure date (none last), then voyage number.
+ */
+const rollupVoyages = ({ voyages, rounds, totals, zeroRows }) => {
+  const roundById = new Map((rounds || []).map((r) => [String(r._id), r]));
+  const out = [];
+  for (const v of voyages || []) {
+    const t = totals.get(String(v._id));
+    const bookings = t ? t.bookings : 0;
+    if (!(bookings > 0 || (zeroRows && v.status !== 'Cancelled'))) continue;
+    const r = roundById.get(String(v.roundId)) || {};
+    out.push({
+      voyageId: v._id, voyageNumber: v.voyageNumber, voyageName: v.voyageName || null, direction: v.direction || null,
+      voyageStatus: v.status, etd: v.etd || null, eta: v.eta || null, polId: v.polId || null, podId: v.podId || null,
+      roundId: v.roundId, roundNumber: r.roundNumber || null, roundName: r.roundName || null, roundStatus: r.status || null,
+      bookings, totalTEU: t ? t.totalTEU : 0, totalFreight: money(t ? t.totalFreight : 0),
+    });
+  }
+  const time = (d) => (d ? new Date(d).getTime() : Infinity);
+  return out.sort((a, b) => ((VOYAGE_RANK[a.voyageStatus] ?? 9) - (VOYAGE_RANK[b.voyageStatus] ?? 9))
+    || (time(a.etd) - time(b.etd) || 0)
+    || String(a.voyageNumber || '').localeCompare(String(b.voyageNumber || '')));
+};
+
+module.exports = { TABS, STATUSES, portFilter, roundStatusesFor, parseIncludeClosed, wantsZeroRows, rollupRounds, rollupVessels, rollupVoyages, summariseEstimated, summariseOperational, summariseByStatus, portMatch, sortRows, money };

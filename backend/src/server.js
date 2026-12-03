@@ -52,6 +52,7 @@ app.use('/api/v1/agents', require('./modules/agents/agent.routes'));
 app.use('/api/v1/customers', require('./modules/customers/customer.routes'));
 app.use('/api/v1/container-types', require('./modules/containerTypes/containerType.routes'));
 app.use('/api/v1/expense-types', require('./modules/expenseTypes/expenseType.routes'));
+app.use('/api/v1/bunkers',       require('./modules/bunkers/bunker.routes')); // master data 2026-12-03
 app.use('/api/v1/export', require('./modules/export/export.routes'));
 app.use('/api/v1/locations', require('./modules/locations/location.routes'));
 app.use('/api/v1/services', require('./modules/services/service.routes'));

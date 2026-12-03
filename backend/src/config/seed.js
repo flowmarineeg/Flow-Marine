@@ -38,7 +38,7 @@ const ROLE_DEFS = [
     name: 'Operations Manager',
     description: 'Rounds, voyages, bookings, tracking, services',
     grants: () => ({
-      vessels: READ, agents: READ, customers: CRUD, locations: READ, containerTypes: READ, routes: READ, invoiceServices: READ,
+      vessels: READ, agents: READ, customers: CRUD, locations: READ, containerTypes: READ, routes: READ, invoiceServices: READ, bunkers: READ,
       services: CRUD,
       rounds: CRUD, voyages: CRUD,
       bookings: { ...CRUD, import: true, export: true },
@@ -51,7 +51,7 @@ const ROLE_DEFS = [
     description: 'Expenses, invoices, reports, export',
     grants: () => ({
       agents: READ, customers: READ, vessels: READ, rounds: READ, voyages: READ, bookings: READ,
-      invoiceServices: CRUD, accounting: CRUD,
+      invoiceServices: CRUD, accounting: CRUD, bunkers: READ,
       expenses: { ...CRUD, approve: true },
       invoices: { ...CRUD, issue: true, cancel: true, record: true },
       reports: { ...READ, export: true },

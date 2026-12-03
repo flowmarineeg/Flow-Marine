@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { useForm, useFieldArray }        from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -13,6 +13,7 @@ import RoundRoutePicker, { validateRoute } from './RoundRoutePicker';
 import { fixedRouteStart, validateFixedRoute } from '@/utils/voyagePortChoices';
 import { BOOKING_STATUS }        from '@/utils/constants';
 import { getVoyageLabel }        from '@/utils/voyageLabel';
+import { SHEET_TYPES, validateSheetEntry, sheetToCargoRows, cargoRowsToSheet } from '@/utils/estimateRow';
 
 const fmt = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }) : '—';
 const fmtMoney = (n) => n != null ? `$${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '$0.00';
@@ -53,6 +54,8 @@ const EMPTY_ROW = {
   vgm:             '',
 };
 
+const EMPTY_SHEET = { qty20: '', qty40: '', tonnage: '', commodity: '', type: 'Dry' };
+
 /**
  * `presets` (optional, Voyage Details quick actions): { fixed: { round, voyage, calls, nextIndex }, kind: 'Estimate' | 'Allocation' }.
  * `fixed` pins the route to that voyage (always sent as voyageId); `kind` is the starting value of the Estimate / Allocation toggle.
@@ -70,14 +73,27 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
     ? fixedRouteStart({ roundId: fixed.round._id, voyageId: fixed.voyage._id, calls: fixed.calls, nextIndex: fixed.nextIndex })
     : { roundId: '', polId: '', podId: '', voyageId: '' });
   const [routeErrors, setRouteErrors] = useState({});
+  // Sprint B2: entry in the shape of the estimate Excel sheet (20' / 40' volume, tonnage, commodity, type).
+  // An existing estimate opens in that shape when its cargo rows fit it, else in the detailed cargo rows.
+  const initialSheet = useMemo(
+    () => (item ? cargoRowsToSheet(item.cargoRows, (item.cargoRows || []).map(r => r.containerTypeId).filter(c => c && typeof c === 'object')) : null),
+    [item]
+  );
+  const [mode, setMode] = useState(!item || initialSheet ? 'sheet' : 'rows');
+  const [sheetErrors, setSheetErrors] = useState({});
+  // cargo row rules apply only while the rows are on screen (hidden rows keep their values in react-hook-form)
+  const modeRef = useRef(mode);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+  const rowsOn = () => modeRef.current === 'rows';
 
-  const { register, handleSubmit, watch, setValue, control, formState: { errors } } = useForm({
+  const { register, handleSubmit, watch, setValue, getValues, control, formState: { errors } } = useForm({
     defaultValues: {
       partnerId: item?.partnerId?._id || item?.partnerId || '',
       agentId:  item?.agentId?._id  || item?.agentId  || '',
       customerId: item?.customerId?._id || item?.customerId || '',
       remarks:  item?.remarks || '',
       status:   item?.status  || 'Pending',
+      sheet:    initialSheet || { ...EMPTY_SHEET },
       cargoRows: item?.cargoRows?.length
         ? item.cargoRows.map(r => ({
             containerTypeId: String(r.containerTypeId?._id || r.containerTypeId || ''),
@@ -92,8 +108,9 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
     },
   });
 
-  const { fields, append, remove } = useFieldArray({ control, name: 'cargoRows' });
+  const { fields, append, remove, replace } = useFieldArray({ control, name: 'cargoRows' });
   const watchedRows     = watch('cargoRows');
+  const watchedSheet    = watch('sheet');
 
   // Live grand total
   const grandTotal = useMemo(
@@ -111,6 +128,31 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
     enabled:  !isPartnerUser, // partner users cannot reach the customers module
   });
   const customers = customerData || [];
+
+  // Sheet entry -> cargo rows, live (same rule as the import); TEU shown here is a preview, the server stores its own
+  const sheetPreview = sheetToCargoRows(watchedSheet || EMPTY_SHEET, containerTypes); // cheap; not memoised (watch may return the same object)
+
+  const switchMode = (next) => {
+    if (next === mode) return;
+    if (next === 'rows') {
+      // carry the sheet values over when they are complete, else keep the rows as they are
+      const s = getValues('sheet');
+      if (!Object.keys(validateSheetEntry(s)).length) {
+        const { rows, missing } = sheetToCargoRows(s, containerTypes);
+        if (!missing.length) replace(rows.map(r => ({ ...r, dgValue: '', commodity: r.commodity || '', vgm: r.vgm ?? '' })));
+      }
+      setMode('rows');
+      return;
+    }
+    const s = cargoRowsToSheet(getValues('cargoRows'), containerTypes);
+    if (!s && (getValues('cargoRows') || []).some(r => r.containerTypeId)) {
+      toast.error('These cargo rows do not fit the sheet layout (only one 20ft and one 40ft row, Dry or Open Top, no DG, no rate)');
+      return;
+    }
+    if (s) setValue('sheet', s);
+    setSheetErrors({});
+    setMode('sheet');
+  };
 
   const mutation = useMutation({
     mutationFn: (data) =>
@@ -133,6 +175,15 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
       setRouteErrors(errs);
       if (Object.keys(errs).length) return;
     }
+    let cargoRows = data.cargoRows;
+    if (mode === 'sheet') {
+      const errs = validateSheetEntry(data.sheet);
+      const { rows, missing } = Object.keys(errs).length ? { rows: [], missing: [] } : sheetToCargoRows(data.sheet, containerTypes);
+      if (missing.length) errs.type = `No ${missing.join(' / ')} container type in the system`;
+      setSheetErrors(errs);
+      if (Object.keys(errs).length) return;
+      cargoRows = rows;
+    }
     const payload = {
       ...(isEditing ? {} : { ...route, voyageId: route.voyageId || undefined, polLegKey: route.polLegKey || undefined, podLegKey: route.podLegKey || undefined }),
       ...(isEditing || isPartnerUser ? {} : { kind }),
@@ -140,7 +191,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
       customerId: data.customerId || null,
       remarks:  data.remarks || null,
       ...(isPartnerUser ? {} : { status: data.status, partnerId: data.partnerId || (isEditing ? null : undefined) }),
-      cargoRows: data.cargoRows.map(r => ({
+      cargoRows: cargoRows.map(r => ({
         containerTypeId: r.containerTypeId,
         quantity:        Number(r.quantity),
         rate:            r.rate === '' || r.rate == null ? 0 : Number(r.rate),
@@ -219,7 +270,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
       {/* ── Agent ───────────────────────────────────────────────── */}
       <SectionCard title="Agent">
         <div>
-          <FieldLabel required>Agent</FieldLabel>
+          <FieldLabel required>Agent (sheet: Customer)</FieldLabel>
           <select
             {...register('agentId', { required: 'Agent is required' })}
             disabled={isLocked}
@@ -234,6 +285,16 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
           </select>
           {errors.agentId && <p className={ec}>{errors.agentId.message}</p>}
         </div>
+
+        {!isEditing && !isPartnerUser && (
+          <div className="mt-4">
+            <FieldLabel>Confirm / Prospect</FieldLabel>
+            <select {...register('status')} className={`${ic(false)} cursor-pointer`}>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Pending">Prospect (Pending)</option>
+            </select>
+          </div>
+        )}
 
         {!isPartnerUser && (
           <div className="mt-4">
@@ -259,7 +320,61 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
 
       {/* ── Cargo Rows ──────────────────────────────────────────── */}
       <SectionCard title="Cargo">
-        <div className="flex flex-col gap-3">
+        {!isLocked && (
+          <div className="flex flex-wrap items-center gap-2">
+            {[{ k: 'sheet', label: 'Sheet layout' }, { k: 'rows', label: 'Detailed cargo rows' }].map(({ k, label }) => (
+              <button
+                key={k} type="button" onClick={() => switchMode(k)}
+                className={`px-3 py-1.5 rounded-lg text-[12px] font-semibold border transition ${mode === k ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-gray-200 text-gray-500 hover:text-gray-800'}`}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="text-[11px] text-gray-400">
+              {mode === 'sheet' ? "As in the estimate Excel sheet: 20' / 40' volume, tonnage, commodity, type" : 'Any container type, rate, DG, weight per row'}
+            </span>
+          </div>
+        )}
+
+        {mode === 'sheet' && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div>
+                <FieldLabel>Comm</FieldLabel>
+                <input {...register('sheet.commodity')} disabled={isLocked} placeholder="e.g. Rice" className={`${ic(false)} text-[12px]`} />
+              </div>
+              <div>
+                <FieldLabel required>Type (Dry/DG)</FieldLabel>
+                <select {...register('sheet.type')} disabled={isLocked} className={`${ic(sheetErrors.type)} cursor-pointer text-[12px]`}>
+                  {SHEET_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+                {sheetErrors.type && <p className={ec}>{sheetErrors.type}</p>}
+              </div>
+              <div>
+                <FieldLabel>Volume 20&apos;</FieldLabel>
+                <input type="number" min="0" step="1" {...register('sheet.qty20')} disabled={isLocked} placeholder="0" className={`${ic(sheetErrors.qty20)} text-[12px]`} />
+                {sheetErrors.qty20 && <p className={ec}>{sheetErrors.qty20}</p>}
+              </div>
+              <div>
+                <FieldLabel>Volume 40&apos;</FieldLabel>
+                <input type="number" min="0" step="1" {...register('sheet.qty40')} disabled={isLocked} placeholder="0" className={`${ic(sheetErrors.qty40)} text-[12px]`} />
+                {sheetErrors.qty40 && <p className={ec}>{sheetErrors.qty40}</p>}
+              </div>
+              <div>
+                <FieldLabel>Tonnage (t)</FieldLabel>
+                <input type="number" min="0" step="0.01" {...register('sheet.tonnage')} disabled={isLocked} placeholder="Total" className={`${ic(sheetErrors.tonnage)} text-[12px]`} />
+                {sheetErrors.tonnage && <p className={ec}>{sheetErrors.tonnage}</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 bg-white border border-gray-100 rounded-xl px-4 py-3 text-[12px] text-gray-600">
+              <span>Units <b className="mono text-gray-800">{(Number(watchedSheet?.qty20) || 0) + (Number(watchedSheet?.qty40) || 0)}</b></span>
+              <span>TEU <b className="mono text-gray-800">{sheetPreview.teu}</b></span>
+              <span className="text-[11px] text-gray-400">TEU by container size (20&apos; = 1, 40&apos; = 2), stored by the server on save. Tonnage is split between the 20&apos; and 40&apos; rows by TEU. An OOG note (e.g. &quot;OOG +3&quot;) goes in the remarks; it does not change TEU.</span>
+            </div>
+          </div>
+        )}
+
+        <div className={`flex flex-col gap-3 ${mode === 'sheet' ? 'hidden' : ''}`}>
           {/* Column headers */}
           <div className="hidden sm:grid grid-cols-[1.8fr_0.6fr_0.8fr_0.5fr_1fr_1fr_0.8fr_auto] gap-2 px-1">
             {[
@@ -289,7 +404,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
               <div key={field.id} className="grid sm:grid-cols-[1.8fr_0.6fr_0.8fr_0.5fr_1fr_1fr_0.8fr_auto] gap-2 items-center bg-white border border-gray-100 rounded-xl px-3 py-3">
                 {/* Container Type */}
                 <select
-                  {...register(`cargoRows.${index}.containerTypeId`, { required: 'Required' })}
+                  {...register(`cargoRows.${index}.containerTypeId`, { validate: (v) => !rowsOn() || !!v || 'Required' })}
                   disabled={isLocked}
                   className={`${ic(errors.cargoRows?.[index]?.containerTypeId)} cursor-pointer text-[12px]`}
                 >
@@ -302,7 +417,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
                 {/* Quantity */}
                 <input
                   type="number" min="1"
-                  {...register(`cargoRows.${index}.quantity`, { required: true, min: 1, valueAsNumber: true })}
+                  {...register(`cargoRows.${index}.quantity`, { valueAsNumber: true, validate: (v) => !rowsOn() || (Number.isInteger(v) && v >= 1) || 'Min 1' })}
                   disabled={isLocked}
                   placeholder="Qty"
                   className={`${ic(errors.cargoRows?.[index]?.quantity)} text-[12px]`}
@@ -311,7 +426,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
                 {/* Rate */}
                 <input
                   type="number" min="0" step="0.01"
-                  {...register(`cargoRows.${index}.rate`, { min: 0, valueAsNumber: true })}
+                  {...register(`cargoRows.${index}.rate`, { valueAsNumber: true, validate: (v) => !rowsOn() || v == null || Number.isNaN(v) || v >= 0 || 'Min 0' })}
                   disabled={isLocked}
                   placeholder="Rate"
                   className={`${ic(errors.cargoRows?.[index]?.rate)} text-[12px]`}
@@ -394,13 +509,13 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
         </div>
 
         {/* Grand total */}
-        <div className="flex items-center justify-between bg-teal-50 border border-teal-200 rounded-xl px-4 py-3 mt-2">
+        {mode === 'rows' && <div className="flex items-center justify-between bg-teal-50 border border-teal-200 rounded-xl px-4 py-3 mt-2">
           <div>
             <p className="text-[11px] font-semibold text-teal-600 uppercase tracking-wider">Total Freight</p>
             <p className="text-[11px] text-teal-500 mt-0.5">Sum of all row totals — computed by server on save</p>
           </div>
           <span className="text-xl font-bold text-teal-700 mono">{fmtMoney(grandTotal)}</span>
-        </div>
+        </div>}
       </SectionCard>
 
       {/* ── Remarks ─────────────────────────────────────────────── */}
@@ -410,7 +525,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
           {...register('remarks')}
           rows={2}
           disabled={isLocked}
-          placeholder="Optional notes…"
+          placeholder={mode === 'sheet' ? 'Optional notes, e.g. OOG +3 / OT IG' : 'Optional notes…'}
           className={`${ic(false)} resize-none`}
         />
       </div>

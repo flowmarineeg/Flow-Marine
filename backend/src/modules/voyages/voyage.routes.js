@@ -6,7 +6,7 @@ const ctrl    = require('./voyage.controller');
 const auth    = require('../../middleware/auth');
 const rbac    = require('../../middleware/rbac');
 const audit   = require('../../middleware/auditLogger');
-const { validateCreate, validateUpdate } = require('./voyage.validation');
+const { validateCreate, validateUpdate, validatePortCalls } = require('./voyage.validation');
 
 router.use(auth);
 
@@ -26,6 +26,7 @@ router.post('/',      rbac('voyages'), audit('voyages'), validateCreate, ctrl.cr
 
 router.post('/:id/refresh-port-calls', rbac('voyages'), audit('voyages'), ctrl.refreshPortCalls);
 
+router.put('/:id/port-calls', rbac('voyages'), audit('voyages'), validatePortCalls, ctrl.setPortCalls); // BEFORE /:id
 router.put('/:id',    rbac('voyages'), audit('voyages'), validateUpdate, ctrl.update);
 
 // Voyage deletion (Sprint 016)

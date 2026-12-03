@@ -55,4 +55,19 @@ const nextNumberBatch = async (key, count) => {
   return numbers;
 };
 
-module.exports = { nextNumber, nextNumberBatch };
+/**
+ * Round code from the vessel name (2026-12-03): <PREFIX>R<NNNN>, one atomic counter per prefix (`round:SEN`).
+ * The old global `round` counter (R000001 style) is no longer used for new rounds.
+ */
+const nextRoundCode = async (vesselName) => {
+  const { roundPrefix, formatRoundCode, roundCounterKey } = require('../modules/rounds/roundCode.logic');
+  const prefix = roundPrefix(vesselName);
+  const counter = await Counter.findOneAndUpdate(
+    { _id: roundCounterKey(prefix) },
+    { $inc: { seq: 1 } },
+    { new: true, upsert: true }
+  );
+  return formatRoundCode(prefix, counter.seq);
+};
+
+module.exports = { nextNumber, nextNumberBatch, nextRoundCode };

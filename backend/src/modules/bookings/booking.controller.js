@@ -37,6 +37,15 @@ const vesselSummary = async (req, res, next) => {
   } catch (err) { fail(res, next, err); }
 };
 
+// GET /bookings/vessel-voyages?tab=&vesselId=&search=&agentId=&partnerId=&status=&lifecycle=&page=&limit=
+// Level 2 of the Bookings page (2026-12-03): one row per voyage of the vessel; `vessel` (name, code) rides in the meta like includeClosed.
+const vesselVoyages = async (req, res, next) => {
+  try {
+    const { data, total, page, limit, includeClosed, vessel } = await summary.vesselVoyages(req.query, scopeOf(req.user));
+    return success(res, data, 'Vessel voyages retrieved', 200, { ...paginate(total, page, limit), includeClosed, vessel });
+  } catch (err) { fail(res, next, err); }
+};
+
 // GET /bookings/round-summary?tab=&vesselId=|roundId=&…  — one row per round of that vessel (or the one round)
 const roundSummary = async (req, res, next) => {
   try {
@@ -128,4 +137,4 @@ const exportDischargeList = async (req, res, next) => {
   } catch (err) { fail(res, next, err); }
 };
 
-module.exports = { move, list, voyageSummary, vesselSummary, roundSummary, getById, getVoyagePorts, create, update, remove, resolveVoyage, getLookups, dischargeList, exportDischargeList };
+module.exports = { move, list, voyageSummary, vesselSummary, roundSummary, vesselVoyages, getById, getVoyagePorts, create, update, remove, resolveVoyage, getLookups, dischargeList, exportDischargeList };

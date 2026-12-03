@@ -13,7 +13,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import PageHeader from '@/components/ui/PageHeader';
 import { partnersService } from '@/services/partners.service';
 import JvMatrix, { pctToBp, bpToPct, validateRows } from './components/JvMatrix';
-import CharterHistory from './components/CharterHistory';
+import CharterHistory, { toFormEntry, toApiEntry } from './components/CharterHistory';
 
 const CHARTER = ['Time Charter', 'Voyage Charter'];
 const sharesKey = (rows) => JSON.stringify(rows.map((r) => [r.partnerId, pctToBp(r.pct)]).sort());
@@ -39,10 +39,12 @@ export default function VesselForm({ id = null }) {
     enabled:  isEdit,
   });
 
-  const { register, handleSubmit, watch, reset, control, formState: { errors, isSubmitting } } = useForm({ defaultValues: { ownerContacts: [] } });
+  const { register, handleSubmit, watch, reset, control, getValues, formState: { errors, isSubmitting } } = useForm({ defaultValues: { ownerContacts: [] } });
   const { fields: contactFields, append: addContact, remove: removeContact } = useFieldArray({ control, name: 'ownerContacts' });
   const [charter, setCharter] = useState([]);
   const ownershipType = watch('ownershipType');
+  const isCharter = CHARTER.includes(ownershipType);
+  const savedCharterCount = (vesselData?.charterHistory || []).length;
   const [shares, setShares] = useState([]);
   const [loadedShares, setLoadedShares] = useState('[]');
   const [particulars, setParticulars] = useState(null);
@@ -98,18 +100,19 @@ export default function VesselForm({ id = null }) {
         notes:                vesselData.notes || '',
       });
     }
-    if (isEdit && vesselData) setCharter((vesselData.charterHistory || []).map(e => ({ ...e, charterPartyDate: e.charterPartyDate ? String(e.charterPartyDate).split('T')[0] : '', deliveryDate: String(e.deliveryDate).split('T')[0], redeliveryDate: String(e.redeliveryDate).split('T')[0], deliveryPrice: e.deliveryPrice ?? '' })));
+    if (isEdit && vesselData) setCharter((vesselData.charterHistory || []).map(toFormEntry));
   }, [vesselData, isEdit]);
 
   const mutation = useMutation({
     mutationFn: async (data) => {
       const payload = { ...data };
+      const chartered = CHARTER.includes(payload.ownershipType);
       payload.ownerContacts = (payload.ownerContacts || []).filter(c => c.name?.trim()).map(c => ({ name: c.name.trim(), title: c.title || null, phone: c.phone || null, email: c.email || null }));
-      if (CHARTER.includes(payload.ownershipType) && charter.length === 0) throw Object.assign(new Error('Add at least one charter entry'), { clientMessage: 'Add at least one charter entry (delivery and redelivery dates)' });
-      // Charter history is append-only on the server; Owned vessels send an empty list
-      payload.charterHistory = CHARTER.includes(payload.ownershipType)
-        ? charter.map(e => ({ ...(e._id ? { _id: e._id } : {}), charterPartyDate: e.charterPartyDate || null, deliveryDate: e.deliveryDate, deliveryPrice: e.deliveryPrice === '' ? null : e.deliveryPrice, redeliveryDate: e.redeliveryDate }))
-        : [];
+      if (chartered && charter.length === 0) throw Object.assign(new Error('Add at least one charter entry'), { clientMessage: 'Add at least one charter party entry (redelivery date and daily hire rate)' });
+      // Owned vessels send an empty list (as before). For a chartered vessel the owner / hire rate / contacts /
+      // description live in each C/P entry and the server copies the newest entry's to the vessel.
+      payload.charterHistory = chartered ? charter.map(toApiEntry) : [];
+      if (chartered) { delete payload.ownerName; delete payload.defaultDailyHireRate; delete payload.ownerContacts; delete payload.ownershipDescription; }
       // JV matrix: validated client-side, and sent only when new or changed (the server locks it once money is posted).
       const err = (!isEdit || shares.length) ? validateRows(shares) : null;
       if (err) throw Object.assign(new Error(err), { clientMessage: err });
@@ -119,9 +122,29 @@ export default function VesselForm({ id = null }) {
       const res = isEdit ? await vesselsService.update(id, payload) : await vesselsService.create(payload);
       const vesselId = res.data.data._id;
       if (particulars) await vesselsService.uploadParticulars(vesselId, particulars);
-      return res;
+      // C/P PDFs need the entry id, so they go after the save; the server keeps the entries in the order sent.
+      // A failed file does not undo the saved vessel: it is reported and the rest continue.
+      const failed = [];
+      if (chartered) {
+        const saved = res.data.data.charterHistory || [];
+        for (let i = 0; i < charter.length; i++) {
+          const e = charter[i]; const entryId = saved[i]?._id;
+          if (!entryId || (!e.pendingFile && !e.removeFile)) continue;
+          try {
+            if (e.pendingFile) await vesselsService.uploadCharterFile(vesselId, entryId, e.pendingFile);
+            else await vesselsService.removeCharterFile(vesselId, entryId);
+          } catch (err) {
+            failed.push(`${e.pendingFile ? e.pendingFile.name : 'remove PDF'}: ${err?.response?.data?.message || err.message}`);
+          }
+        }
+      }
+      return { res, failed };
     },
-    onSuccess:  () => { toast.success(isEdit ? 'Vessel updated' : 'Vessel created'); router.push('/vessels'); },
+    onSuccess:  ({ failed }) => {
+      toast.success(isEdit ? 'Vessel updated' : 'Vessel created');
+      if (failed.length) toast.error(`Vessel saved, but a charter party PDF failed: ${failed.join('; ')}`, { duration: 8000 });
+      router.push('/vessels');
+    },
     onError:    (e) => (e.clientMessage ? toast.error(e.clientMessage) : showErrorToast(e, isEdit ? 'update' : 'save')),
   });
 
@@ -332,17 +355,26 @@ export default function VesselForm({ id = null }) {
               </select>
               {errors.ownershipType && <p className={ec}>{errors.ownershipType.message}</p>}
             </div>
+
+            {isCharter && <CharterHistory entries={charter} onChange={setCharter} vesselId={isEdit ? id : null} />}
+
+            {!isCharter && savedCharterCount > 0 && (
+              <p className="sm:col-span-2 text-[12px] text-amber-600">
+                Saving this vessel as {ownershipType || 'not chartered'} removes its {savedCharterCount} charter party {savedCharterCount === 1 ? 'entry' : 'entries'} and their PDFs.
+              </p>
+            )}
+
+            {/* Owned vessels: the contract stays on the vessel (chartered: inside each Charter Party entry above) */}
+            {!isCharter && <>
             <div>
               <label className={lc}>Vessel Owner</label>
               <input {...register('ownerName')} placeholder="e.g. Maritime Solutions LLC" className={ic(false)} />
             </div>
 
-            {CHARTER.includes(ownershipType) && <CharterHistory entries={charter} onChange={setCharter} />}
-
             <div>
               <label className={lc}>Default Daily Hire Rate (USD) <span className="text-red-400">*</span></label>
               <input type="number" min="0" step="0.01"
-                {...register('defaultDailyHireRate', { required: 'Default daily hire rate is required' })}
+                {...register('defaultDailyHireRate', { validate: (v) => CHARTER.includes(getValues('ownershipType')) || (v !== '' && v !== null && v !== undefined) || 'Default daily hire rate is required' })}
                 placeholder="e.g. 12500.00" className={ic(errors.defaultDailyHireRate)} />
               {errors.defaultDailyHireRate && <p className={ec}>{errors.defaultDailyHireRate.message}</p>}
             </div>
@@ -371,6 +403,7 @@ export default function VesselForm({ id = null }) {
                 className={`${ic(false)} resize-none`}
               />
             </div>
+            </>}
           </div>
         </SectionCard>
 

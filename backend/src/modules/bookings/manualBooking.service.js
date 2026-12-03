@@ -296,4 +296,4 @@ const hardDelete = async (id, scope = null) => {
   if (voyage) invalidateRoundCache(voyage.roundId);
 };
 
-module.exports = { list, getById, create, update, hardDelete };
+module.exports = { list, getById, create, update, hardDelete, computeTotals, fetchSizeMap };

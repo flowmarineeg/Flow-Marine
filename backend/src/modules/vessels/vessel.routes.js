@@ -49,6 +49,24 @@ router.delete('/:id/particulars', rbac('vessels'), audit('vessels'), async (req,
   try { return success(res, await vesselService.clearParticulars(req.params.id, req.user._id), 'Particulars file removed'); }
   catch (e) { if (e.status) return res.status(e.status).json({ success: false, message: e.message }); next(e); }
 });
+// Charter Party PDF, one per C/P entry (2026-12-03; authenticated download; BEFORE /:id)
+const fail = (res, next, e) => (e.status ? res.status(e.status).json({ success: false, message: e.message }) : next(e));
+router.get('/:id/charter/:entryId/file', rbac('vessels'), async (req, res, next) => {
+  try {
+    const { absPath, originalName } = await vesselService.getCharterFilePath(req.params.id, req.params.entryId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(originalName)}"`);
+    res.sendFile(absPath);
+  } catch (e) { fail(res, next, e); }
+});
+router.post('/:id/charter/:entryId/file', rbac('vessels', 'update'), pdfUpload('vessels/charter', 'file'), audit('vessels'), async (req, res, next) => {
+  try { return success(res, await vesselService.setCharterFile(req.params.id, req.params.entryId, req.file, req.user._id), 'Charter party PDF saved'); }
+  catch (e) { fail(res, next, e); }
+});
+router.delete('/:id/charter/:entryId/file', rbac('vessels', 'update'), audit('vessels'), async (req, res, next) => {
+  try { return success(res, await vesselService.clearCharterFile(req.params.id, req.params.entryId, req.user._id), 'Charter party PDF removed'); }
+  catch (e) { fail(res, next, e); }
+});
 router.get('/:id',        rbac('vessels'), ctrl.getById);
 router.post('/',          rbac('vessels'), audit('vessels'), validateCreate, ctrl.create);
 router.put('/:id',        rbac('vessels'), audit('vessels'), validateUpdate, ctrl.update);

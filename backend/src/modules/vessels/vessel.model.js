@@ -12,11 +12,20 @@ const ownerContactSchema = new mongoose.Schema({
 
 // Charter-party history (owner 2026-10-27): append-only list of C/P dates with delivery/redelivery dates + prices
 // (USD minor units). The newest entry drives charterStartDate / charterEndDate below.
+// 2026-12-03 (owner): the delivery date is optional, and each entry carries its own Ownership & Charter Contract
+// (owner, daily hire rate, contacts, description) and one C/P PDF, so the history keeps them; the newest entry's values
+// are copied to the vessel fields of the same name (vessel.service prepare).
 const charterEntrySchema = new mongoose.Schema({
   charterPartyDate:     { type: Date, default: null },
-  deliveryDate:         { type: Date, required: true },
+  deliveryDate:         { type: Date, default: null },
   deliveryPriceMinor:   { type: Number, min: 0, validate: (v) => v == null || Number.isSafeInteger(v), default: null },
   redeliveryDate:       { type: Date, required: true },
+  ownerName:            { type: String, trim: true, default: null, maxlength: 200 },
+  dailyHireRateMinor:   { type: Number, min: 0, validate: (v) => v == null || Number.isSafeInteger(v), default: null },
+  ownerContacts:        { type: [ownerContactSchema], default: [] },
+  ownershipDescription: { type: String, trim: true, default: null, maxlength: 500 },
+  contractFileUrl:      { type: String, trim: true, default: null },   // C/P PDF (server-owned, authenticated download)
+  contractOriginalName: { type: String, trim: true, default: null },
   addedBy:              { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { _id: true, timestamps: { createdAt: true, updatedAt: false } });
 

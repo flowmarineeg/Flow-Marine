@@ -9,6 +9,7 @@ import { roundsService } from '@/services/rounds.service';
 import { servicesService } from '@/services/services.service';
 import { vesselsService } from '@/services/vessels.service';
 import { ROUND_STATUS } from '@/utils/constants';
+import { roundPrefix } from '@/utils/roundCode';
 
 export default function RoundForm({ item, onSuccess, onCancel }) {
   const qc        = useQueryClient();
@@ -47,6 +48,7 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
     queryFn:  () => vesselsService.list({ limit: 200, status: 'Active' }).then(r => r.data.data),
   });
   const vessels = vesselData || [];
+  const selectedVessel = vessels.find(v => v._id === watch('vesselId'));
 
   // When service changes (create mode), auto-fill default vessel
   useEffect(() => {
@@ -59,10 +61,11 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
   }, [watchedServiceId, services, isEditing, setValue]);
 
   const mutation = useMutation({
-    mutationFn: (data) =>
-      isEditing
-        ? roundsService.update(item._id, data)
-        : roundsService.create(data),
+    mutationFn: (data) => {
+      if (isEditing) return roundsService.update(item._id, data);
+      const { roundName: _ignored, ...body } = data; // the server sets the name (= the round code)
+      return roundsService.create(body);
+    },
     onSuccess: (res) => {
       toast.success(isEditing ? 'Round updated' : 'Round created — now add its voyages');
       qc.invalidateQueries(['rounds']);
@@ -112,17 +115,30 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
         {errors.vesselId && <p className={errCls}>{errors.vesselId.message}</p>}
       </div>
 
-      {/* Round Name */}
-      <div>
-        <label className={labelCls}>Round Name <span className="text-red-400">*</span></label>
-        <input
-          type="text"
-          {...register('roundName', { required: 'Round Name is required' })}
-          placeholder="e.g. Q3 Red Sea Coffee Run"
-          className={inputCls(errors.roundName)}
-        />
-        {errors.roundName && <p className={errCls}>{errors.roundName.message}</p>}
-      </div>
+      {/* Round code / name (2026-12-03): the server sets <vessel prefix>R<NNNN> as number and name on create;
+          the name can be changed on edit, the number never. */}
+      {isEditing ? (
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className={labelCls}>Round Number</label>
+            <p className="text-[13.5px] font-semibold text-gray-700 px-3 py-2 rounded-lg bg-gray-50 border border-gray-100">{item.roundNumber}</p>
+          </div>
+          <div>
+            <label className={labelCls}>Round Name</label>
+            <input type="text" {...register('roundName')} placeholder={item.roundNumber} className={inputCls(false)} />
+            <p className="mt-1 text-[11px] text-gray-400">Left empty, the name goes back to the round number.</p>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <label className={labelCls}>Round Code</label>
+          <p className="text-[13px] text-gray-600 px-3 py-2 rounded-lg bg-gray-50 border border-gray-100">
+            {selectedVessel
+              ? <><span className="font-semibold text-gray-800">{roundPrefix(selectedVessel.vesselName)}R####</span> <span className="text-gray-400">— set automatically from the vessel when the round is saved (e.g. {roundPrefix(selectedVessel.vesselName)}R0001, then R0002…)</span></>
+              : <span className="text-gray-400">Set automatically from the vessel name (e.g. SENATOR → SENR0001). Choose a vessel.</span>}
+          </p>
+        </div>
+      )}
 
       {/* Dates row */}
       <div className="grid grid-cols-2 gap-3">

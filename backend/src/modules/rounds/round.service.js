@@ -12,7 +12,7 @@ const { assertInitialStatus, buildRouteSnapshot, buildEditedLegs, CANCELLABLE_VO
 const { validateLegs } = require('../routes/route.service');
 const { legsChangeWarnings, staleBookingWarnings } = require('../voyages/voyageRun.logic');
 const { assertNoConsecutivePorts } = require('../routes/routeLegs.logic');
-const { nextNumber } = require('../../utils/autoNumber');
+const { nextRoundCode } = require('../../utils/autoNumber');
 const { invalidateRoundCache } = require('../capacity/capacity.service');
 const { escapeRegex } = require('../../utils/escapeRegex');
 const { parseLifecycle, roundLifecycleQuery } = require('../../utils/lifecycle.logic');
@@ -192,13 +192,14 @@ const create = async (data, createdBy) => {
     throw { status: 400, message: 'Start date must be before end date' };
   }
 
-  // 4. Round number (outside the transaction, see above)
-  const roundNumber = await nextNumber('round');
+  // 4. Round code from the vessel name, e.g. SENR0001 (owner 2026-12-03): it is both the number and the
+  //    starting name; the name can be changed later on edit, the number never (outside the transaction, see above)
+  const roundNumber = await nextRoundCode(vessel.vesselName);
 
   const result = await runRoundTx(async (session) => {
     const [round] = await Round.create([{
       roundNumber,
-      roundName: data.roundName,
+      roundName: roundNumber,
       serviceId: data.serviceId,
       vesselId:  data.vesselId,
       startDate: data.startDate,
@@ -315,6 +316,7 @@ const update = async (id, data, updatedBy) => {
 
   const allowed = ['vesselId', 'startDate', 'endDate', 'status', 'notes', 'roundName'];
   allowed.forEach(field => { if (data[field] !== undefined) round[field] = data[field]; });
+  if (data.roundName !== undefined && !String(data.roundName ?? '').trim()) round.roundName = round.roundNumber; // a cleared name falls back to the code
   round.updatedBy = updatedBy;
 
   await runRoundTx(async (session) => {

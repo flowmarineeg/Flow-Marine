@@ -14,9 +14,11 @@
     "test:int": "node --test --test-concurrency=1 test/int/v2.int.test.js test/int/api.int.test.js test/int/audit-fixes.int.test.js",
     "seed:chart": "node src/config/migrations/seed-chart.js",
     "seed:locations": "node src/config/migrations/seed-locations.js",
+    "seed:bunkers": "node src/config/migrations/seed-bunkers.js",
     "migrate:seed-accounts": "node src/config/migrations/migrate-seed-accounts.js",
     "migrate:masterdata": "node src/config/migrations/migrate-masterdata.js",
     "migrate:rounds-voyages": "node src/config/migrations/migrate-rounds-voyages.js",
+    "migrate:charter-contract": "node src/config/migrations/migrate-charter-contract.js",
     "migrate:hard-delete-cleanup": "node src/config/migrations/migrate-hard-delete-cleanup.js",
     "seed:test-data": "node src/config/seed-test-data.js"
   },

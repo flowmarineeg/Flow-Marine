@@ -4,6 +4,7 @@ const express    = require('express');
 const router     = express.Router();
 const ctrl       = require('./booking.controller');
 const importCtrl = require('./bookingImport.controller');
+const estimateImportCtrl = require('./estimateImport.controller');
 const manualCtrl = require('./manualBooking.controller');
 const auth       = require('../../middleware/auth');
 const rbac       = require('../../middleware/rbac');
@@ -17,6 +18,10 @@ router.use(auth);
 // ── Layer 1 — Manual Bookings (commercial reservation) ──────────────────────
 // MUST be before /:id routes so 'manual' is not captured as an id param.
 router.get   ('/manual',     rbac('bookings'),                         manualCtrl.list);
+// Estimate Excel import (sheet layout of docs/booking). Same 'import' permission as the booking import; partner users allowed (own partner, Pending).
+router.get   ('/manual/import/template', rbac('bookings', 'import'), estimateImportCtrl.template); // read-only, no audit
+router.post  ('/manual/import/preview', rbac('bookings', 'import'), estimateImportCtrl.preview);
+router.post  ('/manual/import/save',    rbac('bookings', 'import'), audit('bookings'), estimateImportCtrl.save);
 router.post  ('/manual',     rbac('bookings'), audit('bookings'), validateManualCreate, manualCtrl.create);
 router.get   ('/manual/:id', rbac('bookings'),                         manualCtrl.getById);
 router.put   ('/manual/:id', rbac('bookings'), audit('bookings'), validateManualUpdate, manualCtrl.update);
@@ -62,6 +67,7 @@ router.get('/voyage-summary', rbac('bookings'), ctrl.voyageSummary);
 // Vessel -> round summaries (vessel-first navigation). Same rule: before /:id.
 router.get('/vessel-summary', rbac('bookings'), ctrl.vesselSummary);
 router.get('/round-summary',  rbac('bookings'), ctrl.roundSummary);
+router.get('/vessel-voyages', rbac('bookings'), ctrl.vesselVoyages); // level 2: vessel -> voyages (2026-12-03)
 
 // Voyage port lookup (legacy, by voyage)
 router.get('/voyage-ports/:voyageId', rbac('bookings'), ctrl.getVoyagePorts);

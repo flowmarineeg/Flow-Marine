@@ -288,13 +288,17 @@ const fullExpense = async (data, finalAmount, uid) => {
   return fda;
 };
 
+// Round names are set by the server (the round code, 2026-12-03); the test rounds are renamed on edit, which
+// the owner allowed (D3), so "TEST Round *" lookups keep working.
+const nameRound = async (created, roundName, uid) => { await m.roundSvc.update(created.round._id, { roundName }, uid); created.round.roundName = roundName; return created; };
+
 // ─── Round A: completed and closed ───────────────────────────────────────────
 const seedRoundA = async (W, user) => {
   const uid = user._id;
   const created = await m.roundSvc.create({
     roundName: 'TEST Round A - Completed & Closed', serviceId: W.service.ASME._id, vesselId: W.vessel.ALNOOR._id,
     startDate: daysAgo(130), endDate: daysAgo(40), status: 'Active', notes: 'Seed test data: full lifecycle, closed and settled',
-  }, uid);
+  }, uid).then((c) => nameRound(c, 'TEST Round A - Completed & Closed', uid));
   const round = created.round;
   const [v1, v2, v3] = await makeVoyages(round, [
     { dir: 'East', from: 0, to: 1, name: 'Shanghai - Singapore' },
@@ -415,7 +419,7 @@ const seedRoundB = async (W, user) => {
   const created = await m.roundSvc.create({
     roundName: 'TEST Round B - Active', serviceId: W.service.GMED._id, vesselId: W.vessel.RSTAR._id,
     startDate: daysAgo(24), endDate: daysAhead(36), status: 'Active', notes: 'Seed test data: in-flight round, every booking/invoice state',
-  }, uid);
+  }, uid).then((c) => nameRound(c, 'TEST Round B - Active', uid));
   const round = created.round;
   const [v1, v2] = await makeVoyages(round, [
     { dir: 'West', from: 0, to: 1, name: 'Jebel Ali - Jeddah' },
@@ -489,7 +493,7 @@ const seedRoundC = async (W, user) => {
   const created = await m.roundSvc.create({
     roundName: 'TEST Round C - Planned', serviceId: W.service.ASME._id, vesselId: W.vessel.GPION._id,
     startDate: daysAhead(30), endDate: daysAhead(100), status: 'Planned', notes: 'Seed test data: not started yet',
-  }, uid);
+  }, uid).then((c) => nameRound(c, 'TEST Round C - Planned', uid));
   // Round C shows the new model: one full eastbound run (leg 1 -> 4) and the full westbound return (4 -> 1)
   const [v1, v2] = await makeVoyages(created.round, [
     { dir: 'East', from: 0, to: 3, name: 'Asia - Middle East (eastbound)' },

@@ -13,5 +13,7 @@ export const voyagesService = {
   create:            (data)     => api.post(BASE, data),
   update:            (id, data) => api.put(`${BASE}/${id}`, data),
   refreshPortCalls:  (id)       => api.post(`${BASE}/${id}/refresh-port-calls`),
+  // { portCallKeys: [legKey...], portCalls?: [{legKey, eta, etd}] } (2026-12-03)
+  setPortCalls:      (id, data) => api.put(`${BASE}/${id}/port-calls`, data),
   remove:            (id)       => api.delete(`${BASE}/${id}`),
 };

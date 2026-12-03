@@ -29,6 +29,9 @@ const voyageSchema = new mongoose.Schema(
     // polId/podId = first/last port call, kept so bookings, reports and invoices read the voyage unchanged.
     direction:    { type: String, enum: VOYAGE_DIRECTION, default: null },
     fromLegKey:   { type: String, default: null },
+    // true when the user chose the port calls (subset / order of the round legs, 2026-12-03) instead of the plain
+    // run fromLegKey -> toLegKey; refresh-port-calls then refuses, so the chosen list is never overwritten.
+    customCalls:  { type: Boolean, default: false },
     toLegKey:     { type: String, default: null },
     portCalls:    { type: [portCallSchema], default: [] },
     etd:          { type: Date, default: null },

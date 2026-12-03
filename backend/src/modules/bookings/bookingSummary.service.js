@@ -17,8 +17,9 @@ const { escapeRegex } = require('../../utils/escapeRegex');
 const { parsePaging } = require('../locations/paging.logic');
 const {
   TABS, summariseEstimated, summariseOperational, summariseByStatus, sortRows,
-  roundStatusesFor, parseIncludeClosed, wantsZeroRows, rollupRounds, rollupVessels,
+  roundStatusesFor, parseIncludeClosed, wantsZeroRows, rollupRounds, rollupVessels, rollupVoyages,
 } = require('./bookingSummary.logic');
+const Port = require('../locations/port.model');
 const { parseLifecycle, isCurrentRound, isCurrentVoyage, roundLifecycleQuery, bookingLifecycleQuery } = require('../../utils/lifecycle.logic');
 
 const idOrNull = (v, label) => {
@@ -119,7 +120,8 @@ const roundRowsOf = async (params, scope, { vesselId = null, roundId = null } = 
   if (vesselId) roundQuery.vesselId = vesselId;
   if (roundId) roundQuery._id = roundId;
   const rounds = await Round.find(roundQuery).select('vesselId roundNumber roundName status closeStatus startDate').lean();
-  let voyages = await Voyage.find({ roundId: { $in: rounds.map((r) => r._id) } }).select('roundId status').lean();
+  let voyages = await Voyage.find({ roundId: { $in: rounds.map((r) => r._id) } })
+    .select('roundId status voyageNumber voyageName direction etd eta polId podId').lean();
   let currentVoyages = [];
   if (side) {
     const currentRounds = new Map(rounds.filter(isCurrentRound).map((r) => [String(r._id), r]));
@@ -134,7 +136,8 @@ const roundRowsOf = async (params, scope, { vesselId = null, roundId = null } = 
   const roundRows = rollupRounds({ rounds, voyages, totals, zeroRows, countOnlyWithRows: side === 'history' });
 
   const vessels = await Vessel.find({ _id: { $in: [...new Set(roundRows.map((r) => String(r.vesselId)))] } }).select('vesselCode vesselName').lean();
-  return { roundRows, vessels: new Map(vessels.map((v) => [String(v._id), v])), includeClosed };
+  // rounds / voyages / totals / zeroRows also go back so the voyage rows use exactly the same set (vesselVoyages)
+  return { roundRows, vessels: new Map(vessels.map((v) => [String(v._id), v])), includeClosed, rounds, voyages, totals, zeroRows };
 };
 
 /** Bookings page, level 1: one row per vessel (rounds, voyages, bookings, total TEU, total freight). */
@@ -157,6 +160,31 @@ const roundSummary = async (params = {}, scope = null) => {
   });
   const { page, limit, skip } = parsePaging(params);
   return { data: rows.slice(skip, skip + limit), total: rows.length, page, limit, includeClosed };
+};
+
+/**
+ * Bookings page, level 2 (2026-12-03, owner: vessel -> its active voyages -> booking rows): one row per voyage of a
+ * vessel, from the same voyage set and totals as vesselSummary (so the vessel row = the sum of these rows). With
+ * lifecycle=current: Scheduled / Departed / In Transit / Arrived voyages of the vessel's current rounds (Estimated /
+ * Operational also with 0 bookings); history: the voyages that hold history rows.
+ */
+const vesselVoyages = async (params = {}, scope = null) => {
+  const vesselId = idOrNull(params.vesselId, 'vessel');
+  if (!vesselId) throw { status: 400, message: 'vesselId is required' };
+  const { rounds, voyages, totals, zeroRows, includeClosed } = await roundRowsOf(params, scope, { vesselId });
+  const rows = rollupVoyages({ voyages, rounds, totals, zeroRows });
+  const portIds = [...new Set(rows.flatMap((r) => [r.polId, r.podId]).filter(Boolean).map(String))];
+  const ports = new Map((await Port.find({ _id: { $in: portIds } }).select('name code').lean()).map((p) => [String(p._id), p]));
+  const named = rows.map((r) => {
+    const pol = ports.get(String(r.polId)); const pod = ports.get(String(r.podId));
+    return { ...r, polCode: pol?.code || null, polName: pol?.name || null, podCode: pod?.code || null, podName: pod?.name || null };
+  });
+  const v = await Vessel.findById(vesselId).select('vesselCode vesselName').lean();
+  const { page, limit, skip } = parsePaging(params);
+  return {
+    data: named.slice(skip, skip + limit), total: named.length, page, limit, includeClosed,
+    vessel: v ? { vesselId: v._id, vesselCode: v.vesselCode, vesselName: v.vesselName } : null,
+  };
 };
 
 /**
@@ -186,4 +214,4 @@ const voyageStatusTotals = async (voyageId) => {
   };
 };
 
-module.exports = { voyageSummary, vesselSummary, roundSummary, voyageStatusTotals };
+module.exports = { voyageSummary, vesselSummary, roundSummary, vesselVoyages, voyageStatusTotals };
