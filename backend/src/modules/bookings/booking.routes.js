@@ -67,6 +67,7 @@ router.get('/voyage-summary', rbac('bookings'), ctrl.voyageSummary);
 // Vessel -> round summaries (vessel-first navigation). Same rule: before /:id.
 router.get('/vessel-summary', rbac('bookings'), ctrl.vesselSummary);
 router.get('/round-summary',  rbac('bookings'), ctrl.roundSummary);
+router.get('/loading-overview', rbac('bookings'), ctrl.loadingOverview); // totals above the operational rows (2026-12-07)
 router.get('/vessel-voyages', rbac('bookings'), ctrl.vesselVoyages); // level 2: vessel -> voyages (2026-12-03)
 
 // Voyage port lookup (legacy, by voyage)

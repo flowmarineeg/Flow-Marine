@@ -81,3 +81,34 @@ test('vesselRow: Active round is primary, counts the extras, null capacity stays
   assert.equal(r.peakUtilisationPct, null);
   assert.equal(r.capacity, null);
 });
+
+test('workCounts: rounds by status, open voyages by kind (2026-12-07)', () => {
+  const rounds = [{ status: 'Active' }, { status: 'Planned' }, { status: 'Planned' }];
+  const voyages = [{ status: 'Scheduled' }, { status: 'Scheduled' }, { status: 'Departed' }, { status: 'In Transit' }, { status: 'Arrived' }, { status: 'Completed' }, { status: 'Cancelled' }];
+  assert.deepEqual(L.workCounts(rounds, voyages), { activeRounds: 1, plannedRounds: 2, openVoyages: 5, scheduledVoyages: 2, underWayVoyages: 3 });
+  assert.deepEqual(L.workCounts([{ status: 'Planned' }], []), { activeRounds: 0, plannedRounds: 1, openVoyages: 0, scheduledVoyages: 0, underWayVoyages: 0 });
+  assert.deepEqual(L.workCounts(null, null), { activeRounds: 0, plannedRounds: 0, openVoyages: 0, scheduledVoyages: 0, underWayVoyages: 0 });
+});
+
+test('overviewSummary / historySummary: sums of the vessel rows', () => {
+  const rows = [
+    { activeRounds: 1, plannedRounds: 0, openVoyages: 3, scheduledVoyages: 1, underWayVoyages: 2 },
+    { activeRounds: 0, plannedRounds: 2, openVoyages: 0, scheduledVoyages: 0, underWayVoyages: 0 },
+  ];
+  assert.deepEqual(L.overviewSummary(rows), { vessels: 2, activeRounds: 1, plannedRounds: 2, openVoyages: 3, scheduledVoyages: 1, underWayVoyages: 2 });
+  assert.equal(L.overviewSummary([]).vessels, 0);
+  assert.deepEqual(L.historySummary([{ rounds: 2, voyages: 5, completed: 4, cancelled: 1 }, { rounds: 1, voyages: 1, completed: 0, cancelled: 1 }]),
+    { vessels: 2, rounds: 3, voyages: 6, completed: 4, cancelled: 2 });
+});
+
+test('vesselRow: a vessel whose round has no open voyage yet is still a row; extra counts are merged', () => {
+  const round = { _id: 'r1', roundNumber: 'SENR0001', roundName: 'A', status: 'Planned', startDate: null, endDate: null };
+  const blocks = [L.roundBlock(round, [], new Map())];
+  const row = L.vesselRow({ _id: 'v1', vesselCode: 'V1', vesselName: 'One', capacity: 1000 }, blocks, { activeRounds: 0, plannedRounds: 1, estimatedBookings: 4, finalBookings: 2 });
+  assert.equal(row.primaryRound.roundNumber, 'SENR0001');
+  assert.equal(row.nextVoyage, null);
+  assert.equal(row.openVoyages, 0);
+  assert.equal(row.bookedTEU, 0);
+  assert.equal(row.estimatedBookings, 4);
+  assert.equal(row.finalBookings, 2);
+});

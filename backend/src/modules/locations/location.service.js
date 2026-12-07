@@ -39,7 +39,7 @@ const countRouteLegsReferencing = async (query) => {
 // counts). Same table as the cleanup script: DEPENDENTS.country / city / terminal (agents, tracking, round snapshots, route legs).
 // The referencing models are loaded here so the scan never skips one that has not been required yet.
 const assertLocationUnused = async (what, id) => {
-  ['routes/routeLeg', 'agents/agent', 'tracking/trackingHistory', 'rounds/round'].forEach((m) => require(`../${m}.model`));
+  ['routes/routeLeg', 'agents/agent', 'tracking/trackingHistory', 'portCalls/portCall', 'rounds/round'].forEach((m) => require(`../${m}.model`));
   const { assertNoDependents, DEPENDENTS } = require('../../utils/dependents');
   await assertNoDependents(what, id, DEPENDENTS[what]);
 };

@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -137,9 +138,9 @@ export default function LocationLevelTable({
               Showing {from}–{to} of {total.toLocaleString()}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <select value={limit} onChange={(e) => onLimit(Number(e.target.value))} className="input-base" style={{ width: 130, cursor: 'pointer' }} aria-label="Page size">
+              <DropSelect value={limit} onChange={(e) => onLimit(Number(e.target.value))} className="input-base" style={{ width: 130, cursor: 'pointer' }} aria-label="Page size">
                 {PAGE_SIZES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              </DropSelect>
               <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
             </div>
           </div>

@@ -17,8 +17,10 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import FormPage from '@/components/ui/FormPage';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Pagination from '@/components/ui/Pagination';
+import ExportButton from '@/components/ui/ExportButton';
 import { withBack } from '@/utils/historyBack';
 import VoyageEditForm from '@/modules/voyages/VoyageEditForm';
+import VoyageAddForm from '@/modules/voyages/VoyageAddForm';
 
 const fmt = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
@@ -35,19 +37,20 @@ function Stat({ label, children }) {
  * Voyages page, level 2: one vessel's open rounds (Planned / Active) and their open voyages, with the capacity
  * numbers of each (capacity engine). Click a voyage to open its details page.
  * lifecycle="history": the finished voyages by round (newest first, paged through `page` / `onPageChange`), view only.
+ * hub (2026-12-07): shown as the Voyages tab of the vessel page: no breadcrumb / title; `backTo` = the address a round or voyage page returns to.
  */
-export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageChange }) {
+export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageChange, hub = false, backTo = '' }) {
   const isHistory = lifecycle === 'history';
   const router = useRouter();
   const qc = useQueryClient();
   const { can } = usePermission();
   const q = useVoyageVesselDetail(vesselId, { lifecycle, page });
-  const listPath = isHistory ? '/history?view=voyages' : '/voyages';
-  const here = isHistory ? `/history?view=voyages&vessel=${vesselId}&rpage=${page}` : '';
-  const openRound = (id) => router.push(withBack(`/rounds/${id}`, here));
-  const openVoyage = (id) => router.push(isHistory ? withBack(`/voyages/${id}`, here) : `/voyages/${id}?from=${vesselId}`);
+  const listPath = isHistory ? '/history' : '/operations';
+  const openRound = (id) => router.push(withBack(`/rounds/${id}`, backTo));
+  const openVoyage = (id) => router.push(withBack(`/voyages/${id}`, backTo));
   const columns = ['Voyage', 'POL', 'POD', 'ETD', 'ETA', 'ATD', 'ATA', 'Status', 'Booked TEU', 'Peak load', ...(isHistory ? [] : ['Actions'])];
   const [editTarget, setEditTarget] = useState(null);
+  const [addRound, setAddRound] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [loadingEditId, setLoadingEditId] = useState(null);
 
@@ -69,7 +72,7 @@ export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageCh
     } catch (e) { showErrorToast(e, 'load'); } finally { setLoadingEditId(null); }
   };
 
-  const crumb = (
+  const crumb = hub ? null : (
     <div className="flex flex-wrap items-center gap-2 mb-3 text-[13px]">
       <button type="button" onClick={() => router.push(listPath)} className="font-semibold text-teal-600 hover:text-teal-800 transition">← Vessels</button>
       {q.data && <><span className="text-gray-300">/</span><span className="font-semibold text-gray-800">{q.data.vessel.vesselName}</span><span className="mono text-[11px] text-gray-400">{q.data.vessel.vesselCode}</span></>}
@@ -95,9 +98,9 @@ export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageCh
   return (
     <div className="animate-fadeIn min-w-0 w-full">
       {crumb}
-      <PageHeader title={vessel.vesselName} subtitle={isHistory ? 'Voyages in history, grouped by round (newest first)' : 'Open rounds (Planned / Active) and their voyages that are not completed or cancelled'} />
+      {!hub && <PageHeader title={vessel.vesselName} subtitle={isHistory ? 'Voyages in history, grouped by round (newest first)' : 'Open rounds (Planned / Active) and their voyages that are not completed or cancelled'} />}
 
-      <div className="flex flex-wrap gap-3 mb-5">
+      <div className="flex flex-wrap items-start gap-3 mb-5">
         <Stat label="Vessel TEU">{vessel.capacity != null ? vessel.capacity.toLocaleString() : '—'}</Stat>
         {isHistory ? (<>
           <Stat label="Rounds">{totals.rounds}</Stat>
@@ -109,6 +112,7 @@ export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageCh
           <Stat label="Peak load"><LoadBadge pct={totals.peakUtilisationPct} /></Stat>
           <Stat label="Open rounds / voyages">{totals.openRounds} / {totals.openVoyages}</Stat>
         </>)}
+        <div className="ml-auto"><ExportButton module="voyages" filters={{ lifecycle: lifecycle || 'current', vesselId }} /></div>
       </div>
 
       {!rounds.length ? (
@@ -127,6 +131,9 @@ export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageCh
                 <span className="text-[11px] text-gray-400">· {fmt(b.round.startDate)} → {fmt(b.round.endDate)}</span>
                 <span className="text-[11px] text-gray-400">· {b.voyages.length} voyage{b.voyages.length !== 1 ? 's' : ''} · {b.totals.bookedTEU.toLocaleString()} TEU booked</span>
                 <LoadBadge pct={b.totals.peakUtilisationPct} />
+                {!isHistory && can('voyages', 'create') && ['Planned', 'Active'].includes(b.round.status) && (
+                  <button type="button" onClick={() => setAddRound(b.round)} className="ml-auto text-xs font-semibold text-teal-600 hover:text-teal-800 transition">+ Add voyage</button>
+                )}
               </div>
 
               <div className="card overflow-hidden min-w-0">
@@ -138,6 +145,7 @@ export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageCh
                       </tr>
                     </thead>
                     <tbody>
+                      {!b.voyages.length && <tr><td colSpan={columns.length} className="text-center text-xs text-gray-400 py-5">No open voyage in this round yet.</td></tr>}
                       {b.voyages.map((v) => (
                         <tr key={v._id} className="table-row cursor-pointer" onClick={() => openVoyage(v._id)}>
                           <td>
@@ -190,6 +198,16 @@ export default function VoyageVesselDetail({ vesselId, lifecycle, page, onPageCh
             voyage={editTarget}
             onSuccess={() => { setEditTarget(null); refresh(); }}
             onCancel={() => setEditTarget(null)}
+          />
+        )}
+      </FormPage>
+
+      <FormPage open={!!addRound} onClose={() => setAddRound(null)} title={`Add Voyage — ${addRound?.roundNumber || ''}`} size="md">
+        {addRound && (
+          <VoyageAddForm
+            round={addRound}
+            onSuccess={() => { setAddRound(null); refresh(); }}
+            onCancel={() => setAddRound(null)}
           />
         )}
       </FormPage>

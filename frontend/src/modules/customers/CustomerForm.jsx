@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -69,10 +70,10 @@ export default function CustomerForm({ item = null, onSuccess, onCancel }) {
         </div>
         <div>
           <label className={LABEL}>Customer Type <span className="text-red-400">*</span></label>
-          <select {...register('customerType', { required: 'Customer type is required' })} className={`${INPUT} cursor-pointer`}>
+          <DropSelect {...register('customerType', { required: 'Customer type is required' })} className={`${INPUT} cursor-pointer`}>
             <option value="">Select type…</option>
             {CUSTOMER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
+          </DropSelect>
           {errors.customerType && <p className="mt-1 text-[11px] text-red-500">{errors.customerType.message}</p>}
         </div>
       </div>
@@ -98,14 +99,14 @@ export default function CustomerForm({ item = null, onSuccess, onCancel }) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={LABEL}>AR Account</label>
-          <select {...register('arAccountId')} className={`${INPUT} cursor-pointer`}>
+          <DropSelect {...register('arAccountId')} className={`${INPUT} cursor-pointer`}>
             <option value="">None</option>
             {arAccounts.map(a => <option key={a._id} value={a._id}>{a.code} — {a.name}</option>)}
-          </select>
+          </DropSelect>
         </div>
         <div>
           <label className={LABEL}>Status</label>
-          <select {...register('status')} className={INPUT}><option>Active</option><option>Inactive</option></select>
+          <DropSelect {...register('status')} className={INPUT}><option>Active</option><option>Inactive</option></DropSelect>
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
@@ -76,7 +77,7 @@ export default function ContainerTypeForm({ item = null, onSuccess, onCancel }) 
           <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
             Size <span className="text-red-400">*</span>
           </label>
-          <select
+          <DropSelect
             {...register('size', { required: 'Size is required' })}
             className={`w-full text-[13px] border rounded-lg px-3 py-2 bg-white cursor-pointer focus:outline-none focus:ring-2 transition ${
               errors.size ? 'border-red-400 focus:ring-red-400/20' : 'border-gray-200 focus:border-teal-500 focus:ring-teal-500/10'
@@ -84,14 +85,14 @@ export default function ContainerTypeForm({ item = null, onSuccess, onCancel }) 
           >
             <option value="">Select size…</option>
             {CONTAINER_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </DropSelect>
           {errors.size && <p className="mt-1 text-[11px] text-red-500">{errors.size.message}</p>}
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
             Type <span className="text-red-400">*</span>
           </label>
-          <select
+          <DropSelect
             {...register('type', { required: 'Type is required' })}
             className={`w-full text-[13px] border rounded-lg px-3 py-2 bg-white cursor-pointer focus:outline-none focus:ring-2 transition ${
               errors.type ? 'border-red-400 focus:ring-red-400/20' : 'border-gray-200 focus:border-teal-500 focus:ring-teal-500/10'
@@ -99,7 +100,7 @@ export default function ContainerTypeForm({ item = null, onSuccess, onCancel }) 
           >
             <option value="">Select type…</option>
             {CONTAINER_TYPES_LIST.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
+          </DropSelect>
           {errors.type && <p className="mt-1 text-[11px] text-red-500">{errors.type.message}</p>}
         </div>
       </div>

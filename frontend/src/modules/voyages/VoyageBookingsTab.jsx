@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -54,16 +55,16 @@ export default function VoyageBookingsTab({ voyageId, layer, port }) {
           />
         </div>
         {estimated && (
-          <select value={kind} onChange={e => { setKind(e.target.value); setPage(1); }} className={sc}>
+          <DropSelect value={kind} onChange={e => { setKind(e.target.value); setPage(1); }} className={sc}>
             <option value="">All Types</option>
             <option value="Estimate">Estimates</option>
             <option value="Allocation">Allocations</option>
-          </select>
+          </DropSelect>
         )}
-        <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={sc}>
+        <DropSelect value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={sc}>
           <option value="">All Statuses</option>
           {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </DropSelect>
       </div>
 
       <div className="card overflow-hidden min-w-0">

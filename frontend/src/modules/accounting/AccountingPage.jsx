@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -99,12 +100,12 @@ function ChartTab() {
     <div>
       <div className="flex flex-wrap items-center gap-2.5 mb-4">
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search code or name…" className="input-base" style={{ width: 240 }} />
-        <select value={type} onChange={e => setType(e.target.value)} className="input-base" style={{ width: 150 }}>
+        <DropSelect value={type} onChange={e => setType(e.target.value)} className="input-base" style={{ width: 150 }}>
           <option value="">All types</option>{TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-        </select>
-        <select value={kind} onChange={e => setKind(e.target.value)} className="input-base" style={{ width: 160 }}>
+        </DropSelect>
+        <DropSelect value={kind} onChange={e => setKind(e.target.value)} className="input-base" style={{ width: 160 }}>
           <option value="">Headers + posting</option><option value="true">Posting only</option><option value="false">Headers only</option>
-        </select>
+        </DropSelect>
         <span className="text-xs text-gray-400">{filtering ? `${rows.length} rows` : `${total} accounts`}</span>
         {!filtering && <><button type="button" onClick={expandAll} className="text-xs font-medium text-teal-600 hover:underline">Expand all</button><button type="button" onClick={collapseAll} className="text-xs font-medium text-gray-500 hover:underline">Collapse all</button></>}
         <div className="flex-1" />

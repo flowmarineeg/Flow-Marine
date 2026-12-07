@@ -10,6 +10,7 @@
  * Controlled: value = { roundId, polId, podId, voyageId }, onChange(nextValue).
  */
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { bookingsService } from '@/services/bookings.service';
@@ -66,18 +67,18 @@ function FixedVoyageRoute({ value, onChange, fixed, errors = {} }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className={lc}>POL <span className="text-red-400">*</span></label>
-          <select value={polC ? keyOf(polC) : ''} className={sc} onChange={e => setPol(e.target.value)}>
+          <DropSelect value={polC ? keyOf(polC) : ''} className={sc} onChange={e => setPol(e.target.value)}>
             <option value="">Select POL…</option>
             {polChoices(calls).map(opt)}
-          </select>
+          </DropSelect>
           {errors.polId && <p className="mt-1 text-[11px] text-red-500">{errors.polId}</p>}
         </div>
         <div>
           <label className={lc}>POD <span className="text-red-400">*</span></label>
-          <select value={podC ? keyOf(podC) : ''} disabled={!polC} className={sc} onChange={e => setPod(e.target.value)}>
+          <DropSelect value={podC ? keyOf(podC) : ''} disabled={!polC} className={sc} onChange={e => setPod(e.target.value)}>
             <option value="">{polC ? 'Select POD…' : 'Select a POL first…'}</option>
             {podChoices(calls, pi).map(opt)}
-          </select>
+          </DropSelect>
           {errors.podId && <p className="mt-1 text-[11px] text-red-500">{errors.podId}</p>}
         </div>
       </div>
@@ -118,27 +119,27 @@ function FreeRoutePicker({ value, onChange, rounds = [], ports = [], disabled = 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label className={lc}>Round <span className="text-red-400">*</span></label>
-          <select value={roundId} disabled={disabled} className={sc}
+          <DropSelect value={roundId} disabled={disabled} className={sc}
             onChange={e => onChange({ roundId: e.target.value, polId: '', podId: '', voyageId: '' })}>
             <option value="">Select round…</option>
             {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-          </select>
+          </DropSelect>
           {errors.roundId && <p className="mt-1 text-[11px] text-red-500">{errors.roundId}</p>}
         </div>
         <div>
           <label className={lc}>POL <span className="text-red-400">*</span></label>
-          <select value={polId} disabled={disabled || !roundId} className={sc} onChange={e => set({ polId: e.target.value })}>
+          <DropSelect value={polId} disabled={disabled || !roundId} className={sc} onChange={e => set({ polId: e.target.value })}>
             <option value="">{roundId ? 'Select POL…' : 'Select a round first…'}</option>
             {ports.map(p => <option key={p.portId} value={p.portId}>{portLabel(p)}</option>)}
-          </select>
+          </DropSelect>
           {errors.polId && <p className="mt-1 text-[11px] text-red-500">{errors.polId}</p>}
         </div>
         <div>
           <label className={lc}>POD <span className="text-red-400">*</span></label>
-          <select value={podId} disabled={disabled || !roundId} className={sc} onChange={e => set({ podId: e.target.value })}>
+          <DropSelect value={podId} disabled={disabled || !roundId} className={sc} onChange={e => set({ podId: e.target.value })}>
             <option value="">{roundId ? 'Select POD…' : 'Select a round first…'}</option>
             {ports.filter(p => p.portId !== polId).map(p => <option key={p.portId} value={p.portId}>{portLabel(p)}</option>)}
-          </select>
+          </DropSelect>
           {errors.podId && <p className="mt-1 text-[11px] text-red-500">{errors.podId}</p>}
         </div>
       </div>
@@ -158,14 +159,14 @@ function FreeRoutePicker({ value, onChange, rounds = [], ports = [], disabled = 
           {!isFetching && ambiguous && (
             <div>
               <p className="text-[12px] text-orange-600 mb-2">Several voyages of this round run from this POL to this POD — choose the intended one.</p>
-              <select value={voyageId} className={sc} onChange={e => onChange({ ...value, voyageId: e.target.value })}>
+              <DropSelect value={voyageId} className={sc} onChange={e => onChange({ ...value, voyageId: e.target.value })}>
                 <option value="">Select voyage…</option>
                 {res.candidates.map(c => (
                   <option key={c.voyageId} value={c.voyageId}>
                     {c.voyageName || c.voyageNumber} — {c.direction}bound [{c.status}]
                   </option>
                 ))}
-              </select>
+              </DropSelect>
               {errors.voyageId && <p className="mt-1 text-[11px] text-red-500">{errors.voyageId}</p>}
             </div>
           )}

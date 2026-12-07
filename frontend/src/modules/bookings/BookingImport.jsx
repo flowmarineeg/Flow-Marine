@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState, useRef, useCallback } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -67,8 +68,22 @@ const EXCEL_COLUMN_MAP = {
   'imdg': 'imdgCode',              // new alias
   'container status': 'containerStatus',
   'cntr status': 'containerStatus',
-  // bare 'status' NOT mapped — conflicts with booking status field
+  // bare 'status' NOT mapped — conflicts with booking status field (except in a loading list, see parseExcel)
+  // FLOW MARINE loading list (2026-12-07); headers are read with _ and [AUTO] removed
+  'iso code': 'isoCode',
+  'line code': 'lineCode',
+  'box operator': 'boxOperator',
+  'move type': 'moveType',
+  'terminal status': 'terminalStatus',
+  'vgm kg': 'vgm',
+  'fpod': 'fpod',
+  'dg imo un': 'imdgCode',
+  'oog dim': 'oogDim',
+  'pod agent details': 'podAgentDetails',
 };
+// Columns the system computes itself: never read from the file.
+const IGNORED_HEADERS = new Set(['seq', 'teu', 'audit flag']);
+const normHeader = (h) => String(h ?? '').replace(/\[auto\]/gi, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 
 // ─── Column guide / template — Sprint 042: the backend is now the single
 // source of truth for BOTH the "Expected Excel Columns" reference card below
@@ -85,17 +100,42 @@ const parseExcel = (buffer) => {
   const sheet = wb.Sheets[wb.SheetNames[0]];
   const raw = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
   if (raw.length < 2) return [];
-  const headers = raw[0].map(h => String(h).trim().toLowerCase());
-  return raw.slice(1).reduce((acc, rowArr) => {
+  // The header row is the first of the top rows that names the container column (a loading list has title rows above it).
+  let hi = raw.slice(0, 15).findIndex((row) => row.some((c) => ['container number', 'container no', 'cntr no'].includes(normHeader(c))));
+  if (hi < 0) hi = 0;
+  const headers = raw[hi].map(normHeader);
+  const loadingList = headers.includes('iso code') || headers.includes('line code');
+  // Loading list: Vessel Name / Voyage No. sit in the rows above the header (label cell, then its value)
+  const meta = {};
+  raw.slice(0, hi).forEach((row) => row.forEach((c, i) => {
+    const k = normHeader(c);
+    if (k === 'vessel name' || k === 'voyage no' || k === 'voyage no.') {
+      const v = row.slice(i + 1).find((x) => String(x ?? '').trim() && normHeader(x) !== 'vessel name' && !normHeader(x).startsWith('voyage no'));
+      if (v !== undefined) meta[k.startsWith('vessel') ? 'vessel' : 'voyage'] = String(v).trim();
+    }
+  }));
+  const rows = raw.slice(hi + 1).reduce((acc, rowArr) => {
     if (rowArr.every(c => c === '' || c == null)) return acc;
     const obj = {};
     headers.forEach((h, i) => {
-      const field = EXCEL_COLUMN_MAP[h];
+      if (IGNORED_HEADERS.has(h)) return;
+      const field = (loadingList && h === 'status') ? 'containerStatus' : EXCEL_COLUMN_MAP[h];
       if (field) obj[field] = String(rowArr[i] ?? '').trim();
     });
+    // Loading list: DG_IMO_UN holds the UN / IMO class ('-' or blank = not dangerous)
+    if (loadingList) {
+      const un = obj.imdgCode;
+      if (!un || un === '-') { obj.imdgCode = ''; obj.dg = ''; } else obj.dg = 'Yes';
+      if (obj.oogDim === '-') obj.oogDim = '';
+      if (obj.fpod === '-') obj.fpod = '';
+    }
+    if (!obj.containerNumber && !obj.pol && !obj.pod) return acc; // a template row with only formulas
     acc.push(obj);
     return acc;
   }, []);
+  rows.meta = loadingList ? meta : null;
+  rows.loadingList = loadingList;
+  return rows;
 };
 
 // ─── Editable cell ────────────────────────────────────────────────────────────
@@ -125,7 +165,7 @@ const fmt = (d) => d
   : null;
 
 // ─── Main ────────────────────────────────────────────────────────────────────
-export default function BookingImport() {
+export default function BookingImport({ mode = 'operational' }) {
   const router = useRouter();
   const fileRef = useRef(null);
 
@@ -136,7 +176,7 @@ export default function BookingImport() {
   const [podId, setPodId] = useState('');
   const [voyageId, setVoyageId] = useState('');
   const [partnerId, setPartnerId] = useState(''); // staff only: label the whole file with a partner
-  const [importType, setImportType] = useState('booking');
+  const [sheetMeta, setSheetMeta] = useState(null); // loading list: { vessel, voyage } read from the sheet header
   const [fileName, setFileName] = useState('');
   const [rawRows, setRawRows] = useState([]);
   const [preview, setPreview] = useState(null);
@@ -145,6 +185,9 @@ export default function BookingImport() {
 
   // Agents, open rounds, the round's ports, partners (also for partner users)
   const { agents, rounds, ports, partners, isPartnerUser } = useBookingLookups(roundId);
+  // 2026-12-07 (owner): one screen per import, no "Import Type" select. Operational = the loading list (Final Loading);
+  // a partner user may only import plain bookings, so theirs stays the booking import. Discharge is its own screen.
+  const importType = mode === 'discharge' ? 'discharge' : (isPartnerUser ? 'booking' : 'finalLoading');
 
   // Sprint 042 — the backend is the single source of truth for the import's
   // recognized column list (name + required/optional), used by both the
@@ -183,6 +226,7 @@ export default function BookingImport() {
         const rows = parseExcel(new Uint8Array(ev.target.result));
         if (!rows.length) { toast.error('No data rows found in file'); return; }
         setRawRows(rows);
+        setSheetMeta(rows.loadingList ? { ...(rows.meta || {}) } : null);
         toast.success(`${rows.length} row${rows.length !== 1 ? 's' : ''} loaded`);
       } catch (err) {
         toast.error('Failed to read file');
@@ -277,6 +321,9 @@ export default function BookingImport() {
     onError: (e) => showErrorToast(e, 'import'),
   });
 
+  // loading list (FLOW MARINE template) columns in the preview: only when the file carried them
+  const hasLoadingCols = !!preview && preview.some(row => row.isoCode || row.lineCode || row._auditFlag);
+  const auditTone = (f) => (!f ? '' : f.startsWith('CRITICAL') ? 'bg-red-100 text-red-700' : f.startsWith('CHECK') ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700');
   const counts = preview ? (
     importType === 'discharge'
       ? {
@@ -319,12 +366,14 @@ export default function BookingImport() {
           Bookings
         </button>
         <span className="text-gray-200">/</span>
-        <span className="text-sm font-medium text-gray-700">Import Bookings</span>
+        <span className="text-sm font-medium text-gray-700">{importType === 'discharge' ? 'Import Discharge List' : 'Import Operational Bookings'}</span>
       </div>
 
       <PageHeader
-        title="Import Bookings"
-        subtitle="Upload an Excel file to bulk-create or update bookings across a Round — each row's Voyage is found automatically from its POL and POD"
+        title={importType === 'discharge' ? 'Import Discharge List' : importType === 'finalLoading' ? 'Import Operational Bookings (Loading List)' : 'Import Bookings'}
+        subtitle={importType === 'discharge'
+          ? 'Upload the discharge list for a Round and the discharge port — every Final Loading booking that ends there is marked Discharged or Remaining'
+          : "Upload the loading list for a Round — each row's Voyage is found automatically from its POL and POD"}
       />
 
       {/* ── Settings ─────────────────────────────────────────────────── */}
@@ -335,19 +384,19 @@ export default function BookingImport() {
           {/* Agent */}
           <div>
             <label className={lc}>Agent <span className="text-red-400">*</span></label>
-            <select value={agentId} onChange={e => setAgentId(e.target.value)} className={sc}>
+            <DropSelect value={agentId} onChange={e => setAgentId(e.target.value)} className={sc}>
               <option value="">Select agent…</option>
               {agents.map(a => (
                 <option key={a._id} value={a._id}>{a.agentCode ? `${a.agentCode} — ` : ''}{a.agentName}</option>
               ))}
-            </select>
+            </DropSelect>
           </div>
 
           {/* Round — Sprint 031: the only routing selector; a file may contain
               rows for multiple voyages within this Round */}
           <div>
             <label className={lc}>Round <span className="text-red-400">*</span></label>
-            <select
+            <DropSelect
               value={roundId}
               onChange={e => { setRoundId(e.target.value); setPolId(''); setPodId(''); setVoyageId(''); setPreview(null); setConfirmed(false); }}
               className={sc}
@@ -356,31 +405,28 @@ export default function BookingImport() {
               {rounds.map(r => (
                 <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>
               ))}
-            </select>
+            </DropSelect>
           </div>
 
-          {/* Import type */}
+          {/* What this screen imports (no type select: operational and discharge are separate screens) */}
           <div>
-            <label className={lc}>Import Type <span className="text-red-400">*</span></label>
-            <select
-              value={importType}
-              onChange={e => { setImportType(e.target.value); setPolId(''); setPodId(''); setVoyageId(''); setPreview(null); setConfirmed(false); }}
-              className={sc}
-            >
-              <option value="booking">Booking</option>
-              {!isPartnerUser && <option value="finalLoading">Final Loading</option>}
-              {!isPartnerUser && <option value="discharge">Discharge</option>}
-            </select>
+            <label className={lc}>Import</label>
+            <p className="text-[13px] font-semibold text-gray-700 py-2">{importType === 'discharge' ? 'Discharge list' : importType === 'finalLoading' ? 'Operational — loading list (Final Loading)' : 'Bookings'}</p>
+            {importType === 'finalLoading' && (
+              <p className="mt-0.5 text-[11px] text-gray-400">
+                Accepts the FLOW MARINE loading list (Container_No, ISO_Code, Status, Line_Code, Box_Operator, Move_Type, Terminal_Status, VGM_KG, POL, POD, FPOD, DG_IMO_UN, OOG_Dim, POD_Agent_Details; TEU and Audit_Flag are computed here). It does <b>not</b> remove or change Estimated bookings: delete those by hand.
+              </p>
+            )}
           </div>
 
           {/* Partner label for the whole file (staff only; partner users are labelled automatically) */}
           {!isPartnerUser && importType === 'booking' && (
             <div>
               <label className={lc}>Partner</label>
-              <select value={partnerId} onChange={e => setPartnerId(e.target.value)} className={sc}>
+              <DropSelect value={partnerId} onChange={e => setPartnerId(e.target.value)} className={sc}>
                 <option value="">No partner</option>
                 {partners.map(p => <option key={p._id} value={p._id}>{p.code} — {p.name}</option>)}
-              </select>
+              </DropSelect>
             </div>
           )}
 
@@ -389,19 +435,19 @@ export default function BookingImport() {
             <>
               <div>
                 <label className={lc}>POD (discharge port) <span className="text-red-400">*</span></label>
-                <select value={podId} onChange={e => { setPodId(e.target.value); setPreview(null); setConfirmed(false); }}
+                <DropSelect value={podId} onChange={e => { setPodId(e.target.value); setPreview(null); setConfirmed(false); }}
                   disabled={!roundId} className={sc}>
                   <option value="">{roundId ? 'Select POD…' : 'Select a round first'}</option>
                   {ports.map(p => <option key={p.portId} value={p.portId}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
-                </select>
+                </DropSelect>
               </div>
               <div>
                 <label className={lc}>POL (optional)</label>
-                <select value={polId} onChange={e => { setPolId(e.target.value); setPreview(null); setConfirmed(false); }}
+                <DropSelect value={polId} onChange={e => { setPolId(e.target.value); setPreview(null); setConfirmed(false); }}
                   disabled={!roundId} className={sc}>
                   <option value="">Any POL</option>
                   {ports.filter(p => p.portId !== podId).map(p => <option key={p.portId} value={p.portId}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
-                </select>
+                </DropSelect>
               </div>
             </>
           )}
@@ -514,6 +560,9 @@ export default function BookingImport() {
       {/* ── Preview ───────────────────────────────────────────────────── */}
       {preview && (
         <div className="flex max-w-full flex-col gap-4">
+          {sheetMeta && (sheetMeta.vessel || sheetMeta.voyage) && (
+            <p className="text-[12px] text-gray-500">Loading list for <b>{sheetMeta.vessel || '—'}</b> · voyage <b>{sheetMeta.voyage || '—'}</b> (read from the sheet header; the voyage of each row is found from its POL / POD)</p>
+          )}
 
           {/* Summary */}
           <div className="card p-4 flex flex-wrap items-center gap-3">
@@ -643,7 +692,7 @@ export default function BookingImport() {
               <table className="w-full border-collapse text-[12px]" style={{ minWidth: 1600 }}>
                 <thead className="sticky top-0 z-10">
                   <tr className="table-header text-[11px] bg-white">
-                    {['#', 'Status', 'Booking No', 'Cntr No *', 'Type', 'Size', 'Cntr Status *', 'POL', 'POD', 'Voyage', 'Rate', 'Carrier', 'Commodity', 'VGM', 'Hazardous', 'IMDG Code', 'Shipper', 'Consignee', 'Issues'].map(h => (
+                    {['#', 'Status', ...(hasLoadingCols ? ['Audit'] : []), 'Booking No', 'Cntr No *', 'Type', 'Size', 'Cntr Status *', 'POL', 'POD', 'Voyage', 'Rate', 'Carrier', 'Commodity', 'VGM', 'Hazardous', 'IMDG Code', 'Shipper', 'Consignee', ...(hasLoadingCols ? ['ISO', 'Line', 'Operator', 'Move', 'Terminal', 'FPOD', 'OOG', 'POD agent'] : []), 'Issues'].map(h => (
                       <th key={h} className="!py-2 whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -660,6 +709,11 @@ export default function BookingImport() {
                         <td className="px-2 py-1.5 whitespace-nowrap">
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${st.badge}`}>{st.label}</span>
                         </td>
+                        {hasLoadingCols && (
+                          <td className="px-2 py-1.5 whitespace-nowrap">
+                            {row._auditFlag ? <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${auditTone(row._auditFlag)}`}>{row._auditFlag}</span> : '—'}
+                          </td>
+                        )}
                         <td className="px-1.5 py-1 min-w-[110px]"><EditableCell value={row.bookingNumber} onChange={v => updateRow(idx, 'bookingNumber', v)} /></td>
                         <td className="px-1.5 py-1 min-w-[120px]"><EditableCell value={row.containerNumber} onChange={v => updateRow(idx, 'containerNumber', v)} hasError={row._errors?.some(e => e.includes('Container Number'))} /></td>
                         <td className="px-1.5 py-1 min-w-[60px]"><EditableCell value={row.containerType} onChange={v => updateRow(idx, 'containerType', v)} hasError={row._errors?.some(e => e.includes('Container type') || e.includes('Container Type'))} /></td>
@@ -669,7 +723,7 @@ export default function BookingImport() {
                         <td className="px-1.5 py-1 min-w-[110px]"><EditableCell value={row.pod} onChange={v => updateRow(idx, 'pod', v)} hasError={row._errors?.some(e => e.includes('POD'))} /></td>
                         <td className="px-1.5 py-1 min-w-[150px]">
                           {needsVoyagePick ? (
-                            <select
+                            <DropSelect
                               value={row.voyageOverrideId || ''}
                               onChange={e => updateRow(idx, 'voyageOverrideId', e.target.value)}
                               className="w-full text-[11px] border border-orange-300 rounded px-1.5 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-orange-400/30"
@@ -680,7 +734,7 @@ export default function BookingImport() {
                                   {getVoyageLabel(v)} — {v.direction}bound [{v.status}]
                                 </option>
                               ))}
-                            </select>
+                            </DropSelect>
                           ) : row._resolvedVoyage ? (
                             <span className="text-[11px] text-gray-600">
                               <span className="font-semibold text-gray-700">{getVoyageLabel(row._resolvedVoyage)}</span>
@@ -700,6 +754,9 @@ export default function BookingImport() {
                         <td className="px-1.5 py-1 min-w-[90px]"><EditableCell value={row.imdgCode} onChange={v => updateRow(idx, 'imdgCode', v)} hasError={row._errors?.some(e => e.includes('IMDG'))} /></td>
                         <td className="px-1.5 py-1 min-w-[100px]"><EditableCell value={row.shipper} onChange={v => updateRow(idx, 'shipper', v)} /></td>
                         <td className="px-1.5 py-1 min-w-[100px]"><EditableCell value={row.consignee} onChange={v => updateRow(idx, 'consignee', v)} /></td>
+                        {hasLoadingCols && ['isoCode', 'lineCode', 'boxOperator', 'moveType', 'terminalStatus', 'fpod', 'oogDim', 'podAgentDetails'].map(k => (
+                          <td key={k} className="px-2 py-1.5 text-xs text-gray-600 whitespace-nowrap">{row[k] || '—'}</td>
+                        ))}
                         <td className="px-2 py-1.5 min-w-[140px] max-w-[180px]">
                           {row._errors?.length > 0
                             ? <ul className="space-y-0.5">{row._errors.map((e, i) => <li key={i} className="text-[10px] text-red-600 leading-snug">• {e}</li>)}</ul>

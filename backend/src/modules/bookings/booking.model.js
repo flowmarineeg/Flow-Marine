@@ -29,6 +29,16 @@ const bookingSchema = new mongoose.Schema(
     dg:              { type: Boolean, default: false },                             // Dangerous Goods / Hazardous flag (UI label: 'Hazardous')
     imdgCode:        { type: String, trim: true, default: null, maxlength: 50 },    // IMDG Code (required when dg=true) — replaces dgPercent (Sprint026)
     containerStatus: { type: String, enum: ['Full', 'Empty'], default: null },      // Full or Empty only
+    // Loading list columns (FLOW MARINE loading list, 2026-12-07). All optional; old documents read as null.
+    isoCode:         { type: String, trim: true, uppercase: true, default: null, maxlength: 4 },   // ISO size/type e.g. 22G1 (TEU comes from the container type, not from here)
+    lineCode:        { type: String, trim: true, uppercase: true, default: null, maxlength: 20 },  // Line_Code (operator line)
+    boxOperator:     { type: String, trim: true, default: null, maxlength: 60 },
+    moveType:        { type: String, enum: ['EXPORT', 'TRANSSHIPMENT', null], default: null },
+    terminalStatus:  { type: String, enum: ['IN_TERMINAL', 'OUTSIDE_TERMINAL', 'HOLD_STOP', null], default: null },
+    fpodId:          { type: mongoose.Schema.Types.ObjectId, ref: 'Port', default: null },          // final port of discharge (transshipment)
+    oogDim:          { type: String, trim: true, default: null, maxlength: 80 },
+    podAgentDetails: { type: String, trim: true, default: null, maxlength: 300 },
+    auditFlag:       { type: String, trim: true, default: null, maxlength: 40 },                    // OK | CHECK: ... | CRITICAL: ... (loadingList.logic, set at import)
     remarks:         { type: String, trim: true, default: null },
     status:          { type: String, enum: BOOKING_STATUS, default: 'Pending' },
     // Sprint 045 — actual operational outcome AFTER Final Loading, set only

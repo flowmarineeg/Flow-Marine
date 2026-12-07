@@ -9,16 +9,16 @@ const fail = (res, next, err) => (err && err.status ? error(res, err.message, er
 // POST /bookings/manual/import/preview  { matrix | rows, roundId }
 const preview = async (req, res, next) => {
   try {
-    const { matrix, rows, roundId } = req.body;
-    return success(res, await svc.preview({ matrix, rows, roundId, scope: scopeOf(req.user) }), 'Preview generated');
+    const { matrix, rows, roundId, agentId } = req.body;
+    return success(res, await svc.preview({ matrix, rows, roundId, agentId, scope: scopeOf(req.user) }), 'Preview generated');
   } catch (err) { fail(res, next, err); }
 };
 
 // POST /bookings/manual/import/save  { matrix | rows, roundId, partnerId? }
 const save = async (req, res, next) => {
   try {
-    const { matrix, rows, roundId, partnerId } = req.body;
-    const result = await svc.save({ matrix, rows, roundId, partnerId, createdBy: req.user._id, scope: scopeOf(req.user) });
+    const { matrix, rows, roundId, agentId, partnerId } = req.body;
+    const result = await svc.save({ matrix, rows, roundId, agentId, partnerId, createdBy: req.user._id, scope: scopeOf(req.user) });
     return created(res, result, `Import complete - ${result.createdCount} estimates created, ${result.failed.length} rows skipped`);
   } catch (err) { fail(res, next, err); }
 };

@@ -70,6 +70,7 @@ const populate = (q) =>
    .populate('agentId',         'agentCode agentName')
    .populate('polId',           'name code')
    .populate('podId',           'name code')
+   .populate('fpodId',          'name code')
    .populate('partnerId',       'code name')
    .populate('containerTypeId', 'code size type');
 
@@ -80,8 +81,8 @@ const SERVER_FIELDS = [
 ];
 
 // ─── List ─────────────────────────────────────────────────────────────────────
-const list = async ({
-  page = DEFAULT_PAGE, limit = DEFAULT_LIMIT,
+// The filter of the list, shared with the loading overview (2026-12-07) so the totals above the table always match its rows.
+const buildQuery = async ({
   search = '', voyageId = '', agentId = '', roundId = '', partnerId = '',
   status = '', dateFrom = '', dateTo = '',
   dischargeStatus = '', // Sprint 045 — additive: 'Discharged' | 'Remaining'
@@ -124,7 +125,12 @@ const list = async ({
   if (port) query.$and = [...(query.$and || []), { $or: port }];
   const side = await lifecycleCondition('bookings', lifecycle);
   if (side) query.$and = [...(query.$and || []), side];
+  return query;
+};
 
+const list = async (params = {}, scope = null) => {
+  const { page = DEFAULT_PAGE, limit = DEFAULT_LIMIT } = params;
+  const query = await buildQuery(params, scope);
   const skip = (Number(page) - 1) * Number(limit);
   const [data, total] = await Promise.all([
     populate(Booking.find(query)).sort({ createdAt: -1 }).skip(skip).limit(Number(limit)).lean(),
@@ -132,6 +138,27 @@ const list = async ({
   ]);
 
   return { data, total };
+};
+
+/**
+ * Overview above the operational table (the loading list's Summary tab): totals + per Line_Code units / TEU / weight and the
+ * audit-flag counts, over exactly the rows the list shows for the same filters. TEU = the container type's size (teuResolver).
+ */
+const loadingOverview = async (params = {}, scope = null) => {
+  const { resolveTEU } = require('../../utils/teuResolver');
+  const LL = require('./loadingList.logic');
+  const query = await buildQuery(params, scope);
+  const rows = await Booking.find(query).select('lineCode vgm auditFlag status containerTypeId').populate('containerTypeId', 'size').lean();
+  const audit = { critical: 0, check: 0, ok: 0, none: 0 };
+  const status = {};
+  const mapped = rows.map((b) => {
+    const teu = resolveTEU(b.containerTypeId?.size).teu;
+    const lvl = LL.auditLevel(b.auditFlag);
+    audit[lvl || 'none'] += 1;
+    status[b.status] = (status[b.status] || 0) + 1;
+    return { lineCode: b.lineCode, teu, units20: teu === 1 ? 1 : 0, units40: teu === 2 ? 1 : 0, vgm: b.vgm };
+  });
+  return { ...LL.summarise(mapped), audit, status };
 };
 
 // ─── Get by ID ────────────────────────────────────────────────────────────────
@@ -417,4 +444,4 @@ const exportDischargeList = async (params) => {
   return { buffer, filename, count: rows.length };
 };
 
-module.exports = { list, getById, create, update, hardDelete, getVoyagePorts, getVoyagePortIds, listDischarge, exportDischargeList };
+module.exports = { list, loadingOverview, getById, create, update, hardDelete, getVoyagePorts, getVoyagePortIds, listDischarge, exportDischargeList };

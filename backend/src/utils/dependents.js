@@ -73,6 +73,7 @@ const DEPENDENTS = {
     { model: 'BookingItem',      field: 'voyageId', label: 'items on invoices', filter: { locked: true } },
     { model: 'ManualBooking',    field: 'voyageId', label: 'estimated bookings' },   // RV-38
     { model: 'TrackingHistory',  field: 'voyageId', label: 'tracking entries' },     // RV-38
+    { model: 'PortCall',         field: 'voyageId', label: 'tracking port calls' },  // 2026-12-07: recorded facts are never wiped by a voyage delete
     { model: 'Expense',          field: 'voyageId', label: 'expenses' },              // RV-38 (unposted too)
   ],
   // chart of accounts (Masters -> Accounting): anything pointing at an account blocks its delete
@@ -122,6 +123,7 @@ const DEPENDENTS = {
     { model: 'Voyage',           field: 'portCalls.portId', label: 'voyages (port calls)' },     // locations cleanup 2026-11-19
     { model: 'Expense',          field: 'portId', label: 'expenses' },
     { model: 'TrackingHistory',  field: 'portId', label: 'tracking entries' },
+    { model: 'PortCall',         field: 'portId', label: 'tracking port calls' },     // 2026-12-07
     { model: 'Agent',            field: 'portId', label: 'vessels/agents' },
     { model: 'RouteLeg',         field: 'portId', label: 'route legs' },
   ],

@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -25,6 +26,7 @@ import BookingVesselList from '@/modules/bookings/BookingVesselList';
 import BookingVoyageList from '@/modules/bookings/BookingVoyageList';
 import DrillCrumb        from '@/components/ui/DrillCrumb';
 import BookingsTable from '@/modules/bookings/BookingsTable';
+import LoadingOverview from '@/modules/bookings/LoadingOverview';
 import ManualBookingsTable from '@/modules/bookings/ManualBookingsTable';
 import DischargeListExportModal from '@/modules/bookings/DischargeListExportModal';
 import { withBack } from '@/utils/historyBack';
@@ -35,10 +37,14 @@ const fmt      = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-di
 const URL_TO_TAB = { estimated: 'manual', operational: 'detail', discharged: 'discharged', remaining: 'remaining' };
 const TAB_TO_URL = { manual: 'estimated', detail: 'operational', discharged: 'discharged', remaining: 'remaining' };
 
-/** lifecycle="history" = Analytics -> History: same drill-down, view / search / filters / export only. */
-export default function BookingList({ lifecycle }) {
+/**
+ * lifecycle="history" = the History pages: same drill-down, view / search / filters / export only.
+ * Vessel hub (2026-12-07): `fixedVesselId` = the vessel of the page (the vessel level is skipped) and `hubPath` = the page address
+ * (/operations/<id> or /history/<id>), where the section / voyage live in the URL next to `view=bookings`.
+ */
+export default function BookingList({ lifecycle, fixedVesselId = '', hubPath = '' }) {
   const isHistory = lifecycle === 'history';
-  const basePath = isHistory ? '/history' : '/bookings';
+  const basePath = hubPath || (isHistory ? '/history' : '/bookings');
   const router  = useRouter();
   const qc      = useQueryClient();
   const { can } = usePermission();
@@ -46,7 +52,7 @@ export default function BookingList({ lifecycle }) {
   const searchParams = useSearchParams();
   const activeTab  = URL_TO_TAB[searchParams.get('tab')] || 'manual';
   const summaryTab = TAB_TO_URL[activeTab];
-  const vesselId   = searchParams.get('vessel') || '';
+  const vesselId   = fixedVesselId || searchParams.get('vessel') || '';
   const roundId    = searchParams.get('round') || '';
   const voyageFilter = searchParams.get('voyage') || '';
   // 2026-12-03 (owner): Operations shows only current work (Planned / Active rounds, Scheduled / Departed / In Transit /
@@ -57,15 +63,15 @@ export default function BookingList({ lifecycle }) {
   const level = (roundId || voyageFilter) ? 3 : vesselId ? 2 : 1;
   const go = (patch) => {
     const p = new URLSearchParams(searchParams.toString());
-    if (isHistory) p.set('view', 'bookings');
-    for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined || v === '') p.delete(k); else p.set(k, v); }
+    if (isHistory || hubPath) p.set('view', 'bookings');
+    for (const [k, v] of Object.entries(patch)) { if (fixedVesselId && k === 'vessel') continue; if (v === null || v === undefined || v === '') p.delete(k); else p.set(k, v); }
     router.push(`${basePath}?${p.toString()}`);
   };
   // detail pages opened from History come back to this exact level
   const openDetail = (path) => {
     const p = new URLSearchParams(searchParams.toString());
     p.set('view', 'bookings');
-    router.push(withBack(path, isHistory ? `/history?${p.toString()}` : ''));
+    router.push(withBack(path, hubPath ? `${hubPath}?${p.toString()}` : isHistory ? `/history?${p.toString()}` : ''));
   };
 
   const [page,         setPage]         = useState(1);
@@ -161,12 +167,14 @@ export default function BookingList({ lifecycle }) {
   const voyageCrumb = ctxVoyage
     ? `${ctxVoyage.voyageNumber}${ctxVoyage.voyageName ? ` — ${ctxVoyage.voyageName}` : ''} · ${ctxVoyage.roundNumber}${ctxVoyage.roundName ? ` ${ctxVoyage.roundName}` : ''}`
     : 'Voyage';
-  const crumb = level === 1 ? null : (
+  const crumb = level === 1 || (fixedVesselId && level === 2) ? null : (
     <DrillCrumb items={[
+      ...(fixedVesselId ? [{ label: 'Voyages', onClick: () => go({ round: null, voyage: null }) }] : [
       { label: 'Vessels', onClick: () => go({ vessel: null, round: null, voyage: null }) },
       level === 3 && crumbVesselId
         ? { label: ctxVesselName || 'Vessel', onClick: () => go({ vessel: crumbVesselId, round: null, voyage: null }) }
         : { label: ctxVesselName || 'Vessel' },
+      ]),
       ...(level === 3 ? [{ label: roundId ? (ctxRound ? `${ctxRound.roundNumber}${ctxRound.roundName ? ` — ${ctxRound.roundName}` : ''}` : 'Round') : voyageCrumb }] : []),
     ]} />
   );
@@ -176,10 +184,10 @@ export default function BookingList({ lifecycle }) {
   const sc = 'text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-700 focus:outline-none focus:border-teal-500 cursor-pointer';
 
   const voyageSelect = !!roundId && canListVoyages && (
-    <select value={voyageFilter} onChange={e => { go({ voyage: e.target.value }); setPage(1); setManualPage(1); }} className={sc}>
+    <DropSelect value={voyageFilter} onChange={e => { go({ voyage: e.target.value }); setPage(1); setManualPage(1); }} className={sc}>
       <option value="">All voyages of the round</option>
       {(roundVoyages || []).map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-    </select>
+    </DropSelect>
   );
 
   const cancelMutation = useMutation({
@@ -282,23 +290,22 @@ export default function BookingList({ lifecycle }) {
         action={
           !isHistory && can('bookings', 'create') && (
             <div className="flex gap-2 flex-wrap">
-              {can('bookings', 'import') && (
-                <Button variant="secondary" onClick={() => router.push('/bookings/import')}>↑ Import</Button>
-              )}
-              {can('bookings', 'import') && (
-                <Button variant="secondary" onClick={() => router.push(`/bookings/import-estimate${openRoundId ? `?round=${openRoundId}` : ''}`)} title="Import estimated bookings from an Excel sheet">↑ Import Estimated</Button>
-              )}
-              <div className="flex">
+              {/* 2026-12-07 (owner): the buttons follow the selected section, so each shows only what belongs to it. */}
+              {summaryTab === 'estimated' && (<>
+                {can('bookings', 'import') && (
+                  <Button variant="secondary" onClick={() => router.push(`/bookings/import-estimate${openRoundId ? `?round=${openRoundId}` : ''}`)} title="Import estimated bookings from an Excel sheet">↑ Import Estimated</Button>
+                )}
+                <Button onClick={() => router.push('/bookings/new-manual')} title="New Estimated Booking">+ New Estimated</Button>
+              </>)}
+              {summaryTab === 'operational' && (<>
+                {can('bookings', 'import') && (
+                  <Button variant="secondary" onClick={() => router.push('/bookings/import')} title="Import the loading list (Final Loading) from an Excel sheet">↑ Import Loading List</Button>
+                )}
                 <Button onClick={() => setModal('create')}>+ New Booking</Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => router.push('/bookings/new-manual')}
-                  title="New Estimated Booking"
-                  className="ml-1"
-                >
-                  + Estimated
-                </Button>
-              </div>
+              </>)}
+              {(summaryTab === 'discharged' || summaryTab === 'remaining') && can('bookings', 'import') && !isPartnerUser && (
+                <Button variant="secondary" onClick={() => router.push('/bookings/import-discharge')} title="Import the discharge list from an Excel sheet">↑ Import Discharge</Button>
+              )}
             </div>
           )
         }
@@ -333,20 +340,20 @@ export default function BookingList({ lifecycle }) {
             <SearchBar value={search} onChange={v => { setSearch(v); setPage(1); setSelected([]); }} placeholder="Search booking no, shipper, consignee…" />
           </div>
           {voyageSelect}
-          <select value={agentId} onChange={e => { setAgentId(e.target.value); setPage(1); }} className={sc}>
+          <DropSelect value={agentId} onChange={e => { setAgentId(e.target.value); setPage(1); }} className={sc}>
             <option value="">All Agents</option>
             {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode}</option>)}
-          </select>
+          </DropSelect>
           {!isPartnerUser && (
-            <select value={partnerId} onChange={e => { setPartnerId(e.target.value); setPage(1); setManualPage(1); }} className={sc}>
+            <DropSelect value={partnerId} onChange={e => { setPartnerId(e.target.value); setPage(1); setManualPage(1); }} className={sc}>
               <option value="">All Partners</option>
               {partners.map(p => <option key={p._id} value={p._id}>{p.code}</option>)}
-            </select>
+            </DropSelect>
           )}
-          <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={sc}>
+          <DropSelect value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={sc}>
             <option value="">All Statuses</option>
             {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </DropSelect>
           {!isPartnerUser && <ExportButton module="bookings" filters={{ roundId, voyageId: voyageFilter, agentId, status, lifecycle: lc }} selectedIds={selected} onClear={() => setSelected([])} />}
           {/* Sprint 047 — bulk delete */}
           {!isHistory && selected.length > 0 && can('bookings', 'delete') && (
@@ -390,6 +397,11 @@ export default function BookingList({ lifecycle }) {
           )}
         </>) : (<>
         {crumb}
+
+        {/* Overview of the operational rows below: same filters, one server query (2026-12-07) */}
+        {activeTab === 'detail' && level === 3 && (
+          <LoadingOverview params={{ search, status, roundId, voyageId: voyageFilter, agentId, partnerId, lifecycle: lc }} />
+        )}
 
         {/* Table — overflow-x-auto clips the table, min-w-0 on the card prevents page blowout */}
         <div className="card overflow-hidden min-w-0">
@@ -441,19 +453,19 @@ export default function BookingList({ lifecycle }) {
             <SearchBar value={manualSearch} onChange={v => { setManualSearch(v); setManualPage(1); }} placeholder="Search MB-number…" />
           </div>
           {voyageSelect}
-          <select value={manualAgentId} onChange={e => { setManualAgentId(e.target.value); setManualPage(1); }} className={sc}>
+          <DropSelect value={manualAgentId} onChange={e => { setManualAgentId(e.target.value); setManualPage(1); }} className={sc}>
             <option value="">All Agents</option>
             {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode}</option>)}
-          </select>
-          <select value={manualKind} onChange={e => { setManualKind(e.target.value); setManualPage(1); }} className={sc}>
+          </DropSelect>
+          <DropSelect value={manualKind} onChange={e => { setManualKind(e.target.value); setManualPage(1); }} className={sc}>
             <option value="">All Types</option>
             <option value="Estimate">Estimates</option>
             <option value="Allocation">Allocations</option>
-          </select>
-          <select value={manualStatus} onChange={e => { setManualStatus(e.target.value); setManualPage(1); }} className={sc}>
+          </DropSelect>
+          <DropSelect value={manualStatus} onChange={e => { setManualStatus(e.target.value); setManualPage(1); }} className={sc}>
             <option value="">All Statuses</option>
             {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </DropSelect>
           {!isPartnerUser && <ExportButton module="manualBookings" filters={{ roundId, voyageId: voyageFilter, agentId: manualAgentId, status: manualStatus, lifecycle: lc }} selectedIds={[]} />}
           {/* Sprint 047 — bulk delete */}
           {!isHistory && manualSelected.length > 0 && can('bookings', 'delete') && (

@@ -10,15 +10,10 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 // Same modules, same permissions as the old sidebar — grouped into dropdowns.
 const NAV = [
   { label: 'Dashboard', href: '/dashboard', module: 'dashboard' },
-  {
-    label: 'Operations',
-    items: [
-      { label: 'Rounds',   href: '/rounds',   module: 'rounds' },
-      { label: 'Voyages',  href: '/voyages',  module: 'voyages' },
-      { label: 'Bookings', href: '/bookings', module: 'bookings' },
-      { label: 'Tracking', href: '/tracking', module: 'tracking' },
-    ],
-  },
+  // 2026-12-07: Operations is one page (the vessels with an Active or Planned round); rounds, voyages, bookings and tracking
+  // are tabs of the vessel page. A user who cannot read voyages (a partner user) keeps a plain Bookings link.
+  { label: 'Operations', href: '/operations', anyOf: ['voyages', 'rounds', 'tracking'], alsoActive: ['/rounds', '/voyages', '/bookings', '/tracking'] },
+  { label: 'Bookings',   href: '/bookings',   module: 'bookings', onlyWithout: ['voyages', 'rounds', 'tracking'] },
   {
     label: 'Finance',
     items: [
@@ -60,8 +55,8 @@ const NAV = [
   },
 ];
 
-const isActive = (pathname, href) =>
-  pathname === href || pathname.startsWith(href + '/');
+const isActive = (pathname, href, also = []) =>
+  [href, ...also].some((h) => pathname === h || pathname.startsWith(h + '/'));
 
 const Chevron = () => (
   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -89,6 +84,7 @@ export default function TopBar() {
   const allowed = (item) => {
     if (item.href === '/dashboard') return isSuperAdmin;
     const readable = (m) => !!m && !isHidden(m) && can(m, 'read');
+    if (item.onlyWithout && [].concat(item.onlyWithout).some(readable)) return false;
     return item.anyOf ? item.anyOf.some(readable) : readable(item.module);
   };
 
@@ -145,7 +141,7 @@ export default function TopBar() {
               </div>
             ) : (
               <Link key={g.href} href={g.href}
-                className={`topbar-trigger ${isActive(pathname, g.href) ? 'active' : ''}`}>
+                className={`topbar-trigger ${isActive(pathname, g.href, g.alsoActive) ? 'active' : ''}`}>
                 {g.label}
               </Link>
             )
@@ -191,7 +187,7 @@ export default function TopBar() {
                   ))}
                 </>
               ) : (
-                <Link href={g.href} className={`topbar-item ${isActive(pathname, g.href) ? 'active' : ''}`} style={{ fontWeight: 600 }}>{g.label}</Link>
+                <Link href={g.href} className={`topbar-item ${isActive(pathname, g.href, g.alsoActive) ? 'active' : ''}`} style={{ fontWeight: 600 }}>{g.label}</Link>
               )}
             </div>
           ))}

@@ -138,7 +138,6 @@ const mapType = (raw) => {
 /** Row-level checks that need no database. Returns an array of messages. */
 const validateRow = (r) => {
   const errors = [];
-  if (!r.customer) errors.push('Customer (agent) is required');
   if (!r.pol) errors.push('POL is required');
   if (!r.pod) errors.push('POD is required');
   const q20 = num(r.qty20); const q40 = num(r.qty40);
@@ -199,6 +198,32 @@ const resolveAgent = (name, index) => {
   return { agent: hit[0] };
 };
 
+/** Customers of the master data (Agents/Customers) by name or code, same matching as the agents. */
+const buildCustomerIndex = (customers) => {
+  const idx = new Map();
+  (customers || []).forEach((c) => {
+    [c.customerName, c.customerCode].forEach((v) => {
+      const k = nameKey(v);
+      if (!k) return;
+      const list = idx.get(k) || [];
+      if (!list.some((x) => String(x._id) === String(c._id))) list.push(c);
+      idx.set(k, list);
+    });
+  });
+  return idx;
+};
+
+/** -> { customer } | { warning } | { error } | {} (blank). The agent is chosen on the screen; the sheet's Customer only labels
+ *  the row, so an unknown name is a warning (saved without a customer) and an ambiguous one an error. */
+const resolveCustomer = (name, index) => {
+  const k = nameKey(name);
+  if (!k) return {};
+  const hit = index.get(k) || [];
+  if (!hit.length) return { warning: `Customer "${text(name)}" is not in master data (saved without a customer)` };
+  if (hit.length > 1) return { error: `Customer "${text(name)}" matches ${hit.length} customers` };
+  return { customer: hit[0] };
+};
+
 /** portMap: UPPERCASE name or code -> port. A code the system does not know is tried through the alias file. */
 const resolvePort = (raw, portMap) => {
   const k = text(raw).toUpperCase();
@@ -212,22 +237,23 @@ const resolvePort = (raw, portMap) => {
 // ── 5. Summary of an analysed file ──────────────────────────────────────────
 /** rows: analysed rows with _rowStatus, _errors, _cargo ([{ quantity, size, teu }]), tonnage. */
 const summarise = (rows) => {
-  const s = { rows: rows.length, valid: 0, invalid: 0, units20: 0, units40: 0, teu: 0, tonnage: 0, unknownAgents: [], unknownPorts: [] };
-  const agents = new Set(); const ports = new Set();
+  const s = { rows: rows.length, valid: 0, invalid: 0, units20: 0, units40: 0, teu: 0, tonnage: 0, unknownAgents: [], unknownCustomers: [], unknownPorts: [] };
+  const agents = new Set(); const ports = new Set(); const customers = new Set();
   rows.forEach((r) => {
     if (r._rowStatus === 'valid') {
       s.valid += 1;
       (r._cargo || []).forEach((c) => { if (c.size === '20ft') s.units20 += c.quantity; else s.units40 += c.quantity; s.teu += c.teu; });
       s.tonnage += num(r.tonnage);
     } else s.invalid += 1;
+    (r._warnings || []).forEach((w) => { const c = w.match(/^Customer "(.*)" is not in master data/); if (c) customers.add(c[1]); });
     (r._errors || []).forEach((e) => {
       const a = e.match(/^Agent "(.*)" not found$/); if (a) agents.add(a[1]);
       const p = e.match(/^P(?:OL|OD) "(.*)" not found/); if (p) ports.add(p[1]);
     });
   });
-  s.unknownAgents = [...agents]; s.unknownPorts = [...ports];
+  s.unknownAgents = [...agents]; s.unknownCustomers = [...customers]; s.unknownPorts = [...ports];
   s.tonnage = Math.round(s.tonnage * 100) / 100;
   return s;
 };
 
-module.exports = { findLayout, parseMatrix, mapStatus, mapType, validateRow, buildCargoLines, buildAgentIndex, resolveAgent, resolvePort, summarise, nameKey, PORT_ALIASES };
+module.exports = { findLayout, parseMatrix, mapStatus, mapType, validateRow, buildCargoLines, buildAgentIndex, resolveAgent, buildCustomerIndex, resolveCustomer, resolvePort, summarise, nameKey, PORT_ALIASES };

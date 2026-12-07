@@ -99,30 +99,33 @@ const loadMatrix = async () => {
 
   // ── 1. preview of the sheet as it is: ports and voyages resolve, the 55 customers are not agents yet ─────────
   console.log('\n[1] Preview, raw sheet');
-  const pv = await admin.post('/bookings/manual/import/preview', { matrix, roundId: RID });
+  const pv = await admin.post('/bookings/manual/import/preview', { matrix, roundId: RID, agentId: id(ag.data) });
   const rows = pv.data?.rows || []; const s = pv.data?.summary || {};
   probe('EI-01', 'Preview of the example sheet', '200, 60 rows', `${sum(pv)} rows=${rows.length}`, pv.status === 200 && rows.length === 60);
   const portErr = rows.filter((r) => r._errors.some((e) => /^P(OL|OD) /.test(e) || /No voyage/.test(e)));
   probe('EI-02', 'Every port code of the sheet resolves (short codes through the alias file) and every row finds the east run', '0 port / voyage errors', `${portErr.length} rows; alias warnings=${rows.filter((r) => r._warnings.some((w) => /read as/.test(w))).length}`, portErr.length === 0);
-  probe('EI-03', 'Customers that are not agents are listed, nothing is guessed', 'all rows invalid, unknownAgents > 40', `valid=${s.valid} invalid=${s.invalid} unknownAgents=${(s.unknownAgents || []).length}`, s.valid === 0 && (s.unknownAgents || []).length > 40);
-  probe('EI-04', 'Totals by system rule', '468 x 20ft only counts valid rows: 0 here', `units20=${s.units20} units40=${s.units40}`, s.units20 === 0 && s.units40 === 0);
+  probe('EI-03', 'The agent is chosen on the screen: sheet customers that are not in the master data are warnings, rows stay valid', 'valid 60, unknownCustomers > 40', `valid=${s.valid} invalid=${s.invalid} unknownCustomers=${(s.unknownCustomers || []).length}`, s.valid === 60 && (s.unknownCustomers || []).length > 40);
+  probe('EI-04', 'Totals by system rule', '468 x 20ft, 137 x 40ft', `units20=${s.units20} units40=${s.units40}`, s.units20 === 468 && s.units40 === 137);
 
   // ── 2. every customer replaced by one fixture agent: the file is valid ───────────────────────────────────
-  console.log('\n[2] Preview and save, customers mapped to one fixture agent');
-  const parsed = rows.map((r) => ({ sheetRow: r.sheetRow, sr: r.sr, customer: ag.data.agentName, status: r.status, commodity: r.commodity, type: r.type, pol: r.pol, pod: r.pod, qty20: r.qty20, qty40: r.qty40, tonnage: r.tonnage }));
-  const pv2 = await admin.post('/bookings/manual/import/preview', { rows: parsed, roundId: RID });
+  console.log('\n[2] Preview and save, every row assigned to one fixture agent; one row carries a real master-data customer');
+  const cust = list(await admin.get('/customers?limit=1'))[0];
+  const parsed = rows.map((r, i) => ({ sheetRow: r.sheetRow, sr: r.sr, customer: i === 0 && cust ? cust.customerName : r.customer, status: r.status, commodity: r.commodity, type: r.type, pol: r.pol, pod: r.pod, qty20: r.qty20, qty40: r.qty40, tonnage: r.tonnage }));
+  const pv2 = await admin.post('/bookings/manual/import/preview', { rows: parsed, roundId: RID, agentId: id(ag.data) });
   const s2 = pv2.data?.summary || {};
   probe('EI-05', 'Preview with a known agent', '60 valid, 468 x 20ft, 137 x 40ft, 742 TEU, 16876 t', `valid=${s2.valid} 20ft=${s2.units20} 40ft=${s2.units40} teu=${s2.teu} t=${s2.tonnage}`, s2.valid === 60 && s2.units20 === 468 && s2.units40 === 137 && s2.teu === 742 && Math.round(s2.tonnage) === 16876);
   const oog = (pv2.data?.rows || []).find((r) => /OOG \+3/.test(r.type));
   probe('EI-06', 'OOG +3 row: system TEU (2), remark kept, warning shown', 'teu 2, remarks "OOG +3", warning', `teu=${oog?._teu} remarks=${oog?._remarks} warn=${(oog?._warnings || []).length}`, oog && oog._teu === 2 && oog._remarks === 'OOG +3' && oog._warnings.length >= 1);
 
-  const sv = await admin.post('/bookings/manual/import/save', { rows: parsed, roundId: RID });
+  const sv = await admin.post('/bookings/manual/import/save', { rows: parsed, roundId: RID, agentId: id(ag.data) });
   probe('EI-07', 'Save', '201, 60 estimates', `${sum(sv)} created=${sv.data?.createdCount}`, sv.status === 201 && sv.data?.createdCount === 60);
   const mb = list(await admin.get(`/bookings/manual?roundId=${RID}&limit=200`));
   cleanup.unshift(async () => { for (const b of mb) await admin.del(`/bookings/manual/${b._id}`); });
   const teu = mb.reduce((a, b) => a + b.totalTEU, 0);
   probe('EI-08', 'Stored estimates', '60 rows, Estimate kind, 742 TEU, rate 0, all Confirmed, voyage = the east run', `n=${mb.length} teu=${teu} kinds=${[...new Set(mb.map((b) => b.kind))]} status=${[...new Set(mb.map((b) => b.status))]} freight=${mb.reduce((a, b) => a + b.totalFreight, 0)}`,
     mb.length === 60 && teu === 742 && mb.every((b) => b.kind === 'Estimate' && b.status === 'Confirmed' && b.totalFreight === 0 && id(b.voyageId) === id(vy.data)));
+  probe('EI-08b', 'Every estimate belongs to the chosen agent; the master-data customer is linked, unknown ones are kept in the remarks', 'agentId = fixture, 1 customerId (if a customer exists), others none', `agents=${[...new Set(mb.map((b) => id(b.agentId)))].length} withCustomer=${mb.filter((b) => b.customerId).length}`,
+    mb.every((b) => id(b.agentId) === id(ag.data)) && mb.filter((b) => b.customerId).length === (cust ? 1 : 0) && mb.filter((b) => !b.customerId).every((b) => /Customer \(sheet\):/.test(b.remarks || '')));
   const kg = mb.reduce((a, b) => a + b.cargoRows.reduce((x, r) => x + (r.vgm || 0), 0), 0);
   probe('EI-09', 'Tonnage kept as vgm (kg) on the cargo rows', '16,876,000 kg', String(Math.round(kg)), Math.abs(kg - 16876000) < 5);
   const ot = mb.filter((b) => b.cargoRows.some((r) => r.containerTypeId?.type === 'Open Top'));
@@ -130,13 +133,15 @@ const loadMatrix = async () => {
 
   // ── 3. refusals ──────────────────────────────────────────────────────────────
   console.log('\n[3] Refusals');
-  const bad1 = await admin.post('/bookings/manual/import/save', { rows: [{ ...parsed[0], customer: 'Nobody Ltd' }], roundId: RID });
+  const bad1 = await admin.post('/bookings/manual/import/save', { rows: [{ ...parsed[0], pol: 'XXX' }], roundId: RID, agentId: id(ag.data) });
   probe('EI-11', 'Save with only invalid rows', '400, nothing saved', sum(bad1), bad1.status === 400);
-  const noRound = await admin.post('/bookings/manual/import/preview', { rows: parsed, roundId: '' });
+  const noRound = await admin.post('/bookings/manual/import/preview', { rows: parsed, roundId: '', agentId: id(ag.data) });
   probe('EI-12', 'No round', '400', sum(noRound), noRound.status === 400);
-  const badSheet = await admin.post('/bookings/manual/import/preview', { matrix: [['a', 'b'], [1, 2]], roundId: RID });
+  const noAgent = await admin.post('/bookings/manual/import/preview', { rows: parsed, roundId: RID });
+  probe('EI-12b', 'No agent', '400 Agent is required', sum(noAgent), noAgent.status === 400 && /Agent is required/.test(noAgent.message || ''));
+  const badSheet = await admin.post('/bookings/manual/import/preview', { matrix: [['a', 'b'], [1, 2]], roundId: RID, agentId: id(ag.data) });
   probe('EI-13', 'A file without the layout', '400 header not found', sum(badSheet), badSheet.status === 400 && /Header not found/.test(badSheet.message || ''));
-  const mixed = await admin.post('/bookings/manual/import/save', { rows: [parsed[0], { ...parsed[1], pol: 'XXX' }], roundId: RID });
+  const mixed = await admin.post('/bookings/manual/import/save', { rows: [parsed[0], { ...parsed[1], pol: 'XXX' }], roundId: RID, agentId: id(ag.data) });
   probe('EI-14', 'Mixed file: valid rows saved, the bad one reported', '201, 1 created, 1 failed', `${sum(mixed)} created=${mixed.data?.createdCount} failed=${mixed.data?.failed?.length}`, mixed.status === 201 && mixed.data?.createdCount === 1 && mixed.data?.failed?.length === 1);
   const mb2 = list(await admin.get(`/bookings/manual?roundId=${RID}&limit=200`));
   cleanup.unshift(async () => { for (const b of mb2) await admin.del(`/bookings/manual/${b._id}`); });
@@ -145,7 +150,7 @@ const loadMatrix = async () => {
   console.log('\n[4] Partner user');
   try {
     const pu = await new Client().login('partner@logistics.com', 'Demo@123456');
-    const pr = await pu.post('/bookings/manual/import/save', { rows: [{ ...parsed[2], status: 'CONFIRMED' }], roundId: RID });
+    const pr = await pu.post('/bookings/manual/import/save', { rows: [{ ...parsed[2], status: 'CONFIRMED' }], roundId: RID, agentId: id(ag.data) });
     const mb3 = list(await admin.get(`/bookings/manual?roundId=${RID}&limit=200`));
     const mine = mb3.filter((b) => b.source === 'PartnerUser');
     cleanup.unshift(async () => { for (const b of mine) await admin.del(`/bookings/manual/${b._id}`); });

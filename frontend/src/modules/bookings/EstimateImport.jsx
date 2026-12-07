@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -15,8 +16,8 @@ import { exportService } from '@/services/export.service';
 import { downloadFile } from '@/utils/exportHelper';
 
 // Import of ESTIMATED bookings (Layer 1) from an Excel sheet in the layout of the example sheet (docs/booking):
-// Customer (= the agent) | status | Comm | Type | POL | POD | 20' | 40' | Tonnage. The file is read in the browser as a
-// plain matrix and sent as it is; the server finds the columns, matches agents / ports / the voyage and computes the TEU
+// The AGENT is chosen on this screen (all rows belong to it); Customer (master data) | status | Comm | Type | POL | POD | 20' | 40' | Tonnage. The file is read in the browser as a
+// plain matrix and sent as it is; the server finds the columns, matches customers / ports / the voyage and computes the TEU
 // (20' = 1, 40' = 2; the sheet's own TEU column is ignored). Save re-reads the rows on the server (nothing is trusted).
 
 const ROW = {
@@ -43,9 +44,10 @@ export default function EstimateImport() {
   const router = useRouter();
   const sp = useSearchParams();
   const fileRef = useRef(null);
-  const { rounds, partners, isPartnerUser } = useBookingLookups();
+  const { rounds, agents, partners, isPartnerUser } = useBookingLookups();
 
   const [roundId, setRoundId] = useState(sp.get('round') || '');
+  const [agentId, setAgentId] = useState('');
   const [partnerId, setPartnerId] = useState('');
   const [fileName, setFileName] = useState('');
   const [matrix, setMatrix] = useState(null);
@@ -64,8 +66,8 @@ export default function EstimateImport() {
   });
 
   const runPreview = (over = {}) => {
-    const body = { roundId, ...over };
-    if (!body.roundId) return;
+    const body = { roundId, agentId, ...over };
+    if (!body.roundId || !body.agentId) return;
     if (!body.rows && !matrix) return;
     previewMutation.mutate(body.rows ? body : { ...body, matrix });
   };
@@ -79,8 +81,8 @@ export default function EstimateImport() {
       try {
         const m = readMatrix(ev.target.result);
         setMatrix(m);
-        if (roundId) previewMutation.mutate({ roundId, matrix: m });
-        else toast('Choose a round to preview the file');
+        if (roundId && agentId) previewMutation.mutate({ roundId, agentId, matrix: m });
+        else toast('Choose a round and an agent to preview the file');
       } catch { toast.error('Could not read the file'); }
     };
     reader.readAsArrayBuffer(file);
@@ -112,7 +114,7 @@ export default function EstimateImport() {
   const saveable = counts.valid || 0;
   const result = saveMutation.data?.data?.data;
 
-  const doSave = () => saveMutation.mutate({ roundId, rows: rows.map(toSend), ...(partnerId && !isPartnerUser ? { partnerId } : {}) });
+  const doSave = () => saveMutation.mutate({ roundId, agentId, rows: rows.map(toSend), ...(partnerId && !isPartnerUser ? { partnerId } : {}) });
 
   const sc = 'w-full text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-800 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition cursor-pointer';
   const lc = 'block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5';
@@ -132,7 +134,7 @@ export default function EstimateImport() {
 
       <PageHeader
         title="Import Estimated Bookings"
-        subtitle="Upload the estimate sheet (Customer, status, Comm, Type, POL, POD, 20', 40', tonnage) for a Round. The customer is the agent; the voyage is found from each row's POL and POD; TEU is counted by the system (20' = 1, 40' = 2)."
+        subtitle="Choose the Round and the Agent, then upload the estimate sheet (Customer, status, Comm, Type, POL, POD, 20', 40', tonnage). Every row is assigned to the chosen agent; the Customer column is matched to the Agents/Customers master data; the voyage is found from each row's POL and POD; TEU is counted by the system (20' = 1, 40' = 2)."
       />
 
       <div className="card p-6 mb-5">
@@ -140,18 +142,25 @@ export default function EstimateImport() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className={lc}>Round <span className="text-red-400">*</span></label>
-            <select value={roundId} onChange={e => { setRoundId(e.target.value); setData(null); if (e.target.value && matrix) previewMutation.mutate({ roundId: e.target.value, matrix }); }} className={sc}>
+            <DropSelect value={roundId} onChange={e => { setRoundId(e.target.value); setData(null); if (e.target.value && agentId && matrix) previewMutation.mutate({ roundId: e.target.value, agentId, matrix }); }} className={sc}>
               <option value="">Select round…</option>
               {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-            </select>
+            </DropSelect>
+          </div>
+          <div>
+            <label className={lc}>Agent <span className="text-red-400">*</span></label>
+            <DropSelect value={agentId} onChange={e => { setAgentId(e.target.value); setData(null); if (e.target.value && roundId && matrix) previewMutation.mutate({ roundId, agentId: e.target.value, matrix }); }} className={sc}>
+              <option value="">Select agent…</option>
+              {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode ? `${a.agentCode} — ` : ''}{a.agentName}</option>)}
+            </DropSelect>
           </div>
           {!isPartnerUser && (
             <div>
               <label className={lc}>Partner</label>
-              <select value={partnerId} onChange={e => setPartnerId(e.target.value)} className={sc}>
+              <DropSelect value={partnerId} onChange={e => setPartnerId(e.target.value)} className={sc}>
                 <option value="">No partner</option>
                 {partners.map(p => <option key={p._id} value={p._id}>{p.code} — {p.name}</option>)}
-              </select>
+              </DropSelect>
             </div>
           )}
           <div>
@@ -169,7 +178,7 @@ export default function EstimateImport() {
             {downloading ? 'Preparing…' : 'Download template'}
           </button>
           <span className="text-[12px] text-gray-400">
-            Same layout as the estimate sheet, with a &quot;How to fill&quot; sheet and the lists of agents{roundId ? ' and of this round’s ports' : ' (choose a round first to also list its ports)'}. Grey columns are not read.
+            Same layout as the estimate sheet, with a &quot;How to fill&quot; sheet and the lists of customers{roundId ? ' and of this round’s ports' : ' (choose a round first to also list its ports)'}. Grey columns are not read.
           </span>
         </div>
         {isPartnerUser && <p className="mt-3 text-[12px] text-gray-400">Your estimates are saved as Pending under your partner.</p>}
@@ -188,9 +197,9 @@ export default function EstimateImport() {
             </span>
           </div>
 
-          {s.unknownAgents.length > 0 && (
-            <div className="px-5 py-3 bg-red-50 border-b border-red-100 text-[12px] text-red-700">
-              <b>{s.unknownAgents.length} customer name(s) are not agents</b> — those rows are skipped. Add or correct the agent, then upload again: {s.unknownAgents.join(', ')}
+          {(s.unknownCustomers || []).length > 0 && (
+            <div className="px-5 py-3 bg-amber-50 border-b border-amber-100 text-[12px] text-amber-700">
+              <b>{s.unknownCustomers.length} customer name(s) are not in the master data</b> — those rows are still saved (to the chosen agent) without a customer; the sheet name is kept in the remarks: {s.unknownCustomers.join(', ')}
             </div>
           )}
           {s.unknownPorts.length > 0 && (
@@ -217,7 +226,7 @@ export default function EstimateImport() {
                       <td className="px-2 py-1.5 text-xs text-gray-400" title={`Sheet row ${r.sheetRow}`}>{r.sr || r.sheetRow}</td>
                       <td className="px-2 py-1.5 text-xs text-gray-800">
                         {r.customer}
-                        {r._resolvedAgent && r._resolvedAgent.agentName !== r.customer && <div className="text-[10px] text-gray-400">→ {r._resolvedAgent.agentName}</div>}
+                        {r._resolvedCustomer && r._resolvedCustomer.customerName !== r.customer && <div className="text-[10px] text-gray-400">→ {r._resolvedCustomer.customerName}</div>}
                       </td>
                       <td className="px-2 py-1.5 text-xs text-gray-600">{r._status}</td>
                       <td className="px-2 py-1.5 text-xs text-gray-600">{r.commodity}</td>
@@ -230,10 +239,10 @@ export default function EstimateImport() {
                       <td className="px-2 py-1.5 mono text-xs text-right">{r.tonnage ? fmtTonnage(Number(r.tonnage)) : ''}</td>
                       <td className="px-2 py-1.5 text-xs">
                         {r._rowStatus === 'ambiguous' ? (
-                          <select value={r.voyageOverrideId || ''} onChange={e => pickVoyage(i, e.target.value)} className="text-[12px] border border-gray-200 rounded px-1.5 py-0.5 bg-white">
+                          <DropSelect value={r.voyageOverrideId || ''} onChange={e => pickVoyage(i, e.target.value)} className="text-[12px] border border-gray-200 rounded px-1.5 py-0.5 bg-white">
                             <option value="">Choose voyage…</option>
                             {(r._voyageCandidates || []).map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-                          </select>
+                          </DropSelect>
                         ) : r._resolvedVoyage ? <span className="mono text-gray-600">{getVoyageLabel(r._resolvedVoyage)}</span> : <span className="text-gray-300">—</span>}
                       </td>
                       <td className="px-2 py-1.5 text-xs">

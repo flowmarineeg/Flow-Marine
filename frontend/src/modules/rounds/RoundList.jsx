@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -25,13 +26,17 @@ import { withBack } from '@/utils/historyBack';
 
 const fmt = (d) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
-/** lifecycle="history" = Analytics -> History: same table, view / search / filters / export only. */
-export default function RoundList({ lifecycle }) {
+/**
+ * lifecycle="history" = the History pages: same table, view / search / filters / export only.
+ * vesselId = the vessel hub (2026-12-07): only that vessel's rounds, no Vessel column, New Round starts with that vessel.
+ * backTo = the hub address a round page returns to (?back=).
+ */
+export default function RoundList({ lifecycle, vesselId = '', backTo = '' }) {
   const isHistory = lifecycle === 'history';
   const router  = useRouter();
   const qc      = useQueryClient();
   const { can } = usePermission();
-  const openRound = (id) => router.push(withBack(`/rounds/${id}`, isHistory ? '/history?view=rounds' : ''));
+  const openRound = (id) => router.push(withBack(`/rounds/${id}`, backTo || (isHistory ? '/history' : '/operations')));
 
   const [page,         setPage]         = useState(1);
   const [search,       setSearch]       = useState('');
@@ -42,8 +47,8 @@ export default function RoundList({ lifecycle }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['rounds', lifecycle || 'all', page, search, status, serviceId],
-    queryFn:  () => roundsService.list({ page, limit: 20, search, status, serviceId, lifecycle }).then(r => r.data),
+    queryKey: ['rounds', lifecycle || 'all', vesselId, page, search, status, serviceId],
+    queryFn:  () => roundsService.list({ page, limit: 20, search, status, serviceId, lifecycle, vesselId: vesselId || undefined }).then(r => r.data),
   });
 
   const { data: servicesData } = useQuery({
@@ -84,15 +89,15 @@ export default function RoundList({ lifecycle }) {
         <div className="flex-1 min-w-[220px]">
           <SearchBar value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="Search round number, name, notes…" />
         </div>
-        <select value={serviceId} onChange={e => { setServiceId(e.target.value); setPage(1); }} className={selectCls}>
+        <DropSelect value={serviceId} onChange={e => { setServiceId(e.target.value); setPage(1); }} className={selectCls}>
           <option value="">All Services</option>
           {services.map(s => <option key={s._id} value={s._id}>{s.serviceCode}</option>)}
-        </select>
-        <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={selectCls}>
+        </DropSelect>
+        <DropSelect value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={selectCls}>
           <option value="">All Statuses</option>
-          {ROUND_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <ExportButton module="rounds" filters={{ status, serviceId, lifecycle }} selectedIds={selected} onClear={() => setSelected([])} />
+          {(isHistory ? ROUND_STATUS : ROUND_STATUS.filter(s => s === 'Planned' || s === 'Active')).map(s => <option key={s} value={s}>{s}</option>)}
+        </DropSelect>
+        <ExportButton module="rounds" filters={{ status, serviceId, lifecycle, vesselId: vesselId || undefined }} selectedIds={selected} onClear={() => setSelected([])} />
       </div>
 
       {/* Table */}
@@ -106,7 +111,7 @@ export default function RoundList({ lifecycle }) {
             <table className="w-full border-collapse">
               <thead>
                 <tr className="table-header">
-                  {['Round No', 'Service', 'Vessel', 'Start Date', 'End Date', 'Voyages', 'Status', 'Actions'].map(h => (
+                  {['Round No', 'Service', ...(vesselId ? [] : ['Vessel']), 'Start Date', 'End Date', 'Voyages', 'Status', 'Actions'].map(h => (
                     <th key={h}>{h}</th>
                   ))}
                 </tr>
@@ -130,14 +135,14 @@ export default function RoundList({ lifecycle }) {
                     </td>
 
                     {/* Vessel */}
-                    <td>
+                    {!vesselId && <td>
                       {round.vesselId ? (
                         <span>
                           <span className="mono text-xs font-semibold text-teal-600">{round.vesselId.vesselCode}</span>
                           <span className="text-gray-500 ml-1 text-xs">{round.vesselId.vesselName}</span>
                         </span>
                       ) : <span className="text-gray-300">—</span>}
-                    </td>
+                    </td>}
 
                     {/* Dates */}
                     <td className="text-gray-600">{fmt(round.startDate)}</td>
@@ -215,10 +220,11 @@ export default function RoundList({ lifecycle }) {
         {modal && (
           <RoundForm
             item={modal?.edit || null}
+            presetVesselId={vesselId}
             onSuccess={(result) => {
               setModal(null);
               if (!modal?.edit && result?.round?._id) {
-                router.push(`/rounds/${result.round._id}`);
+                router.push(withBack(`/rounds/${result.round._id}`, backTo));
               }
             }}
             onCancel={() => setModal(null)}

@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState, useMemo } from 'react';
 import { useQuery }  from '@tanstack/react-query';
 import ReportLayout  from './ReportLayout';
@@ -75,7 +76,7 @@ export default function RoundCapacityReport() {
           {/* Round selector */}
           <div className="flex flex-col gap-1 min-w-[240px]">
             <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Round</label>
-            <select
+            <DropSelect
               value={roundId}
               onChange={e => setRoundId(e.target.value)}
               className="w-full text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 cursor-pointer"
@@ -86,7 +87,7 @@ export default function RoundCapacityReport() {
                   {r.roundNumber} ({r.roundName || 'unnamed'}) — {r.serviceId?.serviceCode || 'No service'} ({r.status})
                 </option>
               ))}
-            </select>
+            </DropSelect>
           </div>
 
           {/* Include pending toggle */}

@@ -23,7 +23,7 @@ export function ActiveRoundsWidget() {
       iconBg="bg-purple-50" iconColor="text-purple-600"
       label="Active Rounds" value={fmtNum(kpis.activeRounds)}
       sub={`${fmtNum(kpis.plannedRounds)} planned · ${fmtNum(kpis.completedRounds)} completed`}
-      onClick={() => router.push('/rounds?status=Active')}
+      onClick={() => router.push('/operations')}
     />
   );
 }
@@ -41,7 +41,7 @@ export function ActiveVoyagesWidget() {
       iconBg="bg-sky-50" iconColor="text-sky-600"
       label="Active Voyages" value={fmtNum(kpis.activeVoyages)}
       sub={`${fmtNum(kpis.totalVoyages)} total`}
-      onClick={() => router.push('/voyages')}
+      onClick={() => router.push('/operations')}
     />
   );
 }

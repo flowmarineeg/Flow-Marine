@@ -107,7 +107,9 @@ class Client {
   const cur = await admin.get('/voyages/vessel-overview?limit=100');
   const cur2 = await admin.get('/voyages/vessel-overview?limit=100&lifecycle=current');
   check('default = lifecycle=current', cur.status === 200 && same(cur.data, cur2.data));
-  check('current: vessels the DB expects', same(cur.data.map((r) => String(r.vesselId)).sort(), vesselsOf(voyages.filter(liveVoyage))));
+  // 2026-12-07 hub rule (owner D2): every vessel with a current (Planned / Active, not Closed) round is listed, also one with no open voyage yet
+  const currentRoundVessels = [...new Set(rounds.filter((r) => ['Planned', 'Active'].includes(r.status) && r.closeStatus !== 'Closed').map((r) => String(r.vesselId)))].sort();
+  check('current: vessels the DB expects', same(cur.data.map((r) => String(r.vesselId)).sort(), currentRoundVessels));
   check('current: open voyage counts add up to the current voyage list', cur.data.reduce((s, r) => s + r.openVoyages, 0) === expect.voyages.current.length);
 
   const histDocs = voyages.filter((v) => !liveVoyage(v));

@@ -69,3 +69,6 @@ Demo users after seeding: `ops|finance|tracking|viewer@logistics.com` / `Demo@12
 
 ## Frontend
 Auth context under `frontend/src/context`; the sidebar hides modules the role can't `read`; `PermissionMatrix.jsx` edits the matrix and `RoleList.jsx` manages roles. Mutations surface server errors through `showErrorToast()`.
+
+## Menu and permissions after the Operations vessel hub (2026-12-07)
+Top bar: **Operations** (one link, needs `voyages` read; also highlights on `/rounds`, `/voyages`, `/bookings`, `/tracking` pages); **Bookings** link only for a user without `voyages` read (partner users); **Analytics -> History** (`anyOf rounds | bookings | voyages`). Inside the vessel page each tab needs its own module read (`rounds`, `voyages`, `bookings`, `tracking`); the tab list shows only those. Tracking writes need `tracking` update (the old create permission no longer matters: the new screen is edits of port call records). Partner users still reach only `bookings`.

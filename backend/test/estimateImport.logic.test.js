@@ -102,7 +102,7 @@ test('type: Normal = Dry, OT = Open Top, OOG keeps its text and a warning, DG se
 
 test('row validation', () => {
   assert.deepEqual(L.validateRow({ customer: 'A', pol: 'X', pod: 'Y', qty20: '2', qty40: '', tonnage: '' }), []);
-  assert.ok(L.validateRow({ customer: '', pol: '', pod: '', qty20: '', qty40: '' }).length >= 4);
+  assert.ok(L.validateRow({ customer: '', pol: '', pod: '', qty20: '', qty40: '' }).length >= 3);
   assert.ok(L.validateRow({ customer: 'A', pol: 'X', pod: 'Y', qty20: '1.5', qty40: '' }).some((e) => /whole number/.test(e)));
   assert.ok(L.validateRow({ customer: 'A', pol: 'X', pod: 'Y', qty20: '0', qty40: '0' }).some((e) => /Volume is required/.test(e)));
   assert.ok(L.validateRow({ customer: 'A', pol: 'X', pod: 'Y', qty20: '1', status: 'Maybe' }).some((e) => /Confirmed, Prospect or Projected/.test(e)));
@@ -181,4 +181,22 @@ for (const browserShape of [false, true]) test(`real example sheet (${browserSha
   assert.equal(rows.filter((r) => /oog \+3/i.test(r.type)).length, 1);
   assert.ok(rows.filter((r) => /^OT/.test(r.type)).length >= 4);
   assert.ok(new Set(rows.map((r) => L.nameKey(r.customer))).size > 40);
+});
+
+test('customer match (master data): name or code, case / space / punctuation ignored; unknown = warning, ambiguous = error, blank = nothing', () => {
+  const idx = L.buildCustomerIndex([{ _id: '1', customerName: 'Sky Bliss', customerCode: 'SKY' }, { _id: '2', customerName: 'Dup A' }, { _id: '3', customerName: 'dup-a' }]);
+  assert.equal(L.resolveCustomer('SKYBLISS', idx).customer._id, '1');
+  assert.equal(L.resolveCustomer('sky', idx).customer._id, '1');
+  assert.match(L.resolveCustomer('Nobody', idx).warning, /not in master data/);
+  assert.match(L.resolveCustomer('Dup A', idx).error, /matches 2/);
+  assert.deepEqual(L.resolveCustomer('', idx), {});
+});
+
+test('a row without a Customer is valid (the agent is chosen on the screen)', () => {
+  assert.ok(!L.validateRow({ customer: '', pol: 'X', pod: 'Y', qty20: '1', qty40: '0' }).some((e) => /Customer/.test(e)));
+});
+
+test('summarise lists customers that are not in the master data', () => {
+  const s = L.summarise([{ _rowStatus: 'valid', _cargo: [], tonnage: '', _warnings: ['Customer "ACME" is not in master data (saved without a customer)'], _errors: [] }]);
+  assert.deepEqual(s.unknownCustomers, ['ACME']);
 });

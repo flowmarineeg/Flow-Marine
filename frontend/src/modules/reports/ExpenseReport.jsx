@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reportsService }    from '@/services/reports.service';
@@ -60,32 +61,32 @@ export default function ExpenseReport() {
         <div className="flex flex-wrap gap-3 items-end">
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Category</p>
-            <select value={filters.category} onChange={e => set('category', e.target.value)} className={rsc}>
+            <DropSelect value={filters.category} onChange={e => set('category', e.target.value)} className={rsc}>
               <option value="">All Categories</option>
               {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Expense Type</p>
-            <select value={filters.expenseTypeId} onChange={e => set('expenseTypeId', e.target.value)} className={rsc}>
+            <DropSelect value={filters.expenseTypeId} onChange={e => set('expenseTypeId', e.target.value)} className={rsc}>
               <option value="">All Types</option>
               {expenseTypes.map(et => <option key={et._id} value={et._id}>{et.name}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Round</p>
-            <select
+            <DropSelect
               value={filters.roundId}
               onChange={e => { set('roundId', e.target.value); set('voyageId', ''); set('portId', ''); }}
               className={rsc}
             >
               <option value="">All Rounds</option>
               {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Voyage</p>
-            <select
+            <DropSelect
               value={filters.voyageId}
               onChange={e => { set('voyageId', e.target.value); set('portId', ''); }}
               disabled={!filters.roundId}
@@ -93,7 +94,7 @@ export default function ExpenseReport() {
             >
               <option value="">All Voyages</option>
               {voyages.map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-            </select>
+            </DropSelect>
           </div>
           {/* Sprint 038 — Port filter, cascading from Voyage; options are
               exactly the selected voyage's own POL/POD, same current
@@ -101,7 +102,7 @@ export default function ExpenseReport() {
               selector already documents. */}
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Port</p>
-            <select
+            <DropSelect
               value={filters.portId}
               onChange={e => set('portId', e.target.value)}
               disabled={!filters.voyageId}
@@ -109,7 +110,7 @@ export default function ExpenseReport() {
             >
               <option value="">All Ports</option>
               {voyagePortOptions.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Currency</p>

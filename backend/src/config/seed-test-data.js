@@ -15,7 +15,7 @@
  *                 settlement, transfers (some paid), JV reserve carry-forward
  *   Round B       ACTIVE: every booking status, Layer 1 manual bookings, discharged/remaining containers,
  *                 invoices in every state (Draft / Issued / Partially Paid / Overdue / Paid + credit note),
- *                 open PDA estimate, tracking history
+ *                 open PDA estimate
  *   Round C       PLANNED: manual bookings only
  *
  * Safety: refuses an Atlas/remote URI unless SEED_ALLOW_REMOTE=yes; --reset only on localhost.
@@ -78,7 +78,7 @@ const load = () => {
     User: r('users/user.model'),
     routeSvc: r('routes/route.service'), roundSvc: r('rounds/round.service'), voyageSvc: r('voyages/voyage.service'),
     bookingSvc: r('bookings/booking.service'), manualSvc: r('bookings/manualBooking.service'),
-    trackingSvc: r('tracking/tracking.service'), expenseSvc: r('expenses/expense.service'), expV2: r('expenses/expenseV2.service'),
+    expenseSvc: r('expenses/expense.service'), expV2: r('expenses/expenseV2.service'),
     partnerSvc: r('partners/partner.service'), items: r('billing/bookingItem.service'), billing: r('billing/invoiceV2.service'),
     agentAcc: r('agentAccounts/agentAccounts.service'),
     ps: r('partnerSettlement/partnerSettlement.service'), rc: r('partnerSettlement/roundClose.service'),
@@ -367,9 +367,6 @@ const seedRoundA = async (W, user) => {
     await m.agentAcc.advance(W.agent['SHA-AG']._id, { amountMinor: M(5000), date: iso(daysAgo(118)), reference: 'ADV-001' }, uid);
     await m.agentAcc.returnAdvance(W.agent['SHA-AG']._id, { amountMinor: M(2000), date: iso(daysAgo(70)) }, uid);
   });
-  await step('A: tracking history', async () => {
-    await trackRound(W, round, [v1, v2, v3], user, 'done');
-  });
 
   await step('A: voyages + round completed', async () => {
     for (const v of [v1, v2, v3]) await setVoyage(v._id, { status: 'Completed' }, uid);
@@ -386,31 +383,6 @@ const seedRoundA = async (W, user) => {
     for (const t of open.slice(0, Math.max(0, open.length - 1))) await m.ps.payTransfer(String(t._id), { date: iso(daysAgo(20)), reference: 'SEED-TRF' }, user);
   });
   return round;
-};
-
-// ─── tracking ────────────────────────────────────────────────────────────────
-const trackRound = async (W, round, voyages, user, mode) => {
-  const portKey = (portId) => Object.keys(W.port).find((k) => String(W.port[k]._id) === String(portId));
-  const t0 = new Date(round.startDate).getTime();
-  const plan = [];
-  voyages.forEach((v, i) => {
-    const base = t0 + i * 14 * DAY;
-    plan.push({ v, portId: v.polId, status: 'At Port', at: base - DAY, remarks: 'Berthed, loading' });
-    plan.push({ v, portId: v.polId, status: 'Departed', at: base, remarks: 'Sailed on schedule' });
-    if (mode === 'done') {
-      plan.push({ v, portId: v.podId, status: 'Arrived', at: base + 13 * DAY, remarks: 'Arrived at discharge port' });
-      if (i === 1) plan.push({ v, portId: v.podId, status: 'Delayed', at: base + 14 * DAY, remarks: 'Waiting for berth (congestion)' });
-    }
-  });
-  for (const p of plan) {
-    if (p.at > Date.now()) continue;
-    const k = portKey(p.portId);
-    await m.trackingSvc.createEntry({
-      voyageId: p.v._id, roundId: round._id, vesselId: round.vesselId._id || round.vesselId, serviceId: round.serviceId._id || round.serviceId,
-      countryId: W.port[k].countryId, cityId: W.port[k].cityId, portId: p.portId, terminalId: W.terminal[k]._id,
-      status: p.status, remarks: p.remarks, lastUpdate: new Date(p.at),
-    }, user._id);
-  }
 };
 
 // ─── Round B: active, every state ────────────────────────────────────────────
@@ -483,7 +455,6 @@ const seedRoundB = async (W, user) => {
     await m.agentAcc.handlingConfirm(W.agent['JED-AG']._id, round._id, uid);
     await m.agentAcc.advance(W.agent['JED-AG']._id, { amountMinor: M(3000), date: iso(daysAgo(8)), reference: 'ADV-002', roundId: round._id }, uid);
   });
-  await step('B: tracking history', async () => { await trackRound(W, round, [v1, v2], user, 'live'); });
   return round;
 };
 

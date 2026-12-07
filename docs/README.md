@@ -19,7 +19,7 @@ If a statement here disagrees with the code, the code wins — fix the doc.
 | 04 | [bookings.md](04-bookings.md) | Layer 2 bookings, Layer 1 manual bookings, Excel import (3 types), discharge list |
 | 05 | [expenses.md](05-expenses.md) | Scope rules, PDA/FDA, posting to ledger, attachments |
 | 06 | [invoices.md](06-invoices.md) | Booking items, V2 invoices, settlements, credit/debit notes, commission, PDF |
-| 07 | [tracking.md](07-tracking.md) | Append-only tracking history |
+| 07 | [tracking.md](07-tracking.md) | Tracking: port calls, waiting / berth / off-hire costs (rebuilt 2026-12-07) |
 | 08 | [reports-dashboard.md](08-reports-dashboard.md) | Seven reports, ledger P&L, dashboard |
 | 09 | [export.md](09-export.md) | Excel and ZIP export, discharge list |
 | 10 | [users-roles-rbac.md](10-users-roles-rbac.md) | Users, invites, roles, permission matrix, audit logs |

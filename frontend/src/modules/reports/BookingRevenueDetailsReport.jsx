@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reportsService } from '@/services/reports.service';
@@ -60,24 +61,24 @@ export default function BookingRevenueDetailsReport() {
         <div className="flex flex-wrap gap-3 items-end">
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Agent</p>
-            <select value={agentId} onChange={e => setAgentId(e.target.value)} className={rsc}>
+            <DropSelect value={agentId} onChange={e => setAgentId(e.target.value)} className={rsc}>
               <option value="">All Agents</option>
               {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode} — {a.agentName}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Round</p>
-            <select value={roundId} onChange={e => { setRoundId(e.target.value); setVoyageId(''); }} className={rsc}>
+            <DropSelect value={roundId} onChange={e => { setRoundId(e.target.value); setVoyageId(''); }} className={rsc}>
               <option value="">All Rounds</option>
               {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Voyage</p>
-            <select value={voyageId} onChange={e => setVoyageId(e.target.value)} disabled={!roundId} className={`${rsc} disabled:opacity-50`}>
+            <DropSelect value={voyageId} onChange={e => setVoyageId(e.target.value)} disabled={!roundId} className={`${rsc} disabled:opacity-50`}>
               <option value="">All Voyages</option>
               {voyages.map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">From</p>

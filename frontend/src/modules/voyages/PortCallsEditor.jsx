@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { moveKey, removeKey, addKey, unusedLegs, listProblem } from '@/utils/portCallList';
 
@@ -52,10 +53,10 @@ export default function PortCallsEditor({ legs, keys, onKeys, dates, onDate, isC
         })}
       </div>
       <div className="px-4 py-2 bg-gray-50 flex flex-wrap items-center gap-2">
-        <select value={adding} onChange={(e) => setAdding(e.target.value)} className={`${ic} sm:w-auto cursor-pointer`} disabled={!unused.length} aria-label="Round leg to add">
+        <DropSelect value={adding} onChange={(e) => setAdding(e.target.value)} className={`${ic} sm:w-auto cursor-pointer`} disabled={!unused.length} aria-label="Round leg to add">
           <option value="">{unused.length ? 'Add a port of the round…' : 'Every round port is already called'}</option>
           {unused.map((l) => <option key={l.legKey} value={l.legKey}>Leg {l.sequence} — {l.name}{l.code ? ` (${l.code})` : ''}</option>)}
-        </select>
+        </DropSelect>
         <button type="button" disabled={!adding} onClick={() => { onKeys(addKey(keys, adding)); setAdding(''); }}
           className="text-[12px] font-semibold text-teal-600 hover:underline disabled:text-gray-300 disabled:no-underline">+ Add port call</button>
         <span className="text-[11px] text-gray-400">Added before the end port; move it with ↑ ↓. Dates optional: left ETA, right ETD.</span>

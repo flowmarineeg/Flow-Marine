@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { fromMinor } from '@/utils/money';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -115,7 +116,7 @@ export default function RoundPnlReport() {
         <div className="flex flex-wrap gap-3 items-center">
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Select Round</p>
-            <select
+            <DropSelect
               value={roundId}
               onChange={e => { setRoundId(e.target.value); setVoyageId(''); }}
               className={rsc}
@@ -129,11 +130,11 @@ export default function RoundPnlReport() {
                   {r.status ? ` (${r.status})` : ''}
                 </option>
               ))}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Voyage (optional)</p>
-            <select
+            <DropSelect
               value={voyageId}
               onChange={e => setVoyageId(e.target.value)}
               disabled={!roundId}
@@ -144,16 +145,16 @@ export default function RoundPnlReport() {
               {voyages.map(v => (
                 <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>
               ))}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Ledger basis</label>
-            <select value={basis} onChange={e => setBasis(e.target.value)}
+            <DropSelect value={basis} onChange={e => setBasis(e.target.value)}
               className="text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white cursor-pointer focus:outline-none">
               <option value="">Off (operational report)</option>
               <option value="accrual">Accrual (ledger)</option>
               <option value="cash">Cash (ledger)</option>
-            </select>
+            </DropSelect>
           </div>
           {isRunning && (
             <div className="flex items-center gap-1.5 text-xs text-gray-400 self-end pb-2">

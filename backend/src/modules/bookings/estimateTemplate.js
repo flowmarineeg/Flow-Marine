@@ -56,7 +56,7 @@ const col = (n) => String.fromCharCode(64 + n); // 1 -> A (22 columns, single le
  * @param {string} [p.title]                                       e.g. the round number + vessel, shown in A1
  * @returns {Promise<Buffer>}
  */
-const buildEstimateTemplate = async ({ agents = [], ports = [], containerTypes = [], title = '' } = {}) => {
+const buildEstimateTemplate = async ({ customers = [], agents = [], ports = [], containerTypes = [], title = '' } = {}) => {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Logistics';
   wb.created = new Date();
@@ -98,7 +98,7 @@ const buildEstimateTemplate = async ({ agents = [], ports = [], containerTypes =
   ws.getRow(2).height = 18;
   ws.getRow(3).height = 18;
   MERGES.forEach((m) => ws.mergeCells(m));
-  ws.getCell('F2').note = 'Customer = the agent: its name or code as in the system (see the Lists sheet)';
+  ws.getCell('F2').note = 'Customer = a customer of the master data (Agents/Customers), name or code (see the Lists sheet). The agent is chosen on the import screen.';
   ws.getCell('N3').note = 'TEU is computed by the system (20\' = 1, 40\' = 2); this column is not read';
   ws.getCell('Q3').note = 'Total tonnage of the row in metric tons; split between the 20\' and 40\' containers by TEU';
 
@@ -118,7 +118,7 @@ const buildEstimateTemplate = async ({ agents = [], ports = [], containerTypes =
   }
 
   // Drop-down lists (other values are still accepted: OOG +4, a port name, an agent code ...)
-  const agentRange = agents.length ? `Lists!$A$2:$A$${agents.length + 1}` : null;
+  const agentRange = customers.length ? `Lists!$A$2:$A$${customers.length + 1}` : null;
   const portRange = ports.length ? `Lists!$D$2:$D$${ports.length + 1}` : null;
   const list = (formula) => ({ type: 'list', allowBlank: true, showErrorMessage: false, formulae: [formula] });
   for (let r = 4; r <= last; r++) {
@@ -134,7 +134,7 @@ const buildEstimateTemplate = async ({ agents = [], ports = [], containerTypes =
   const rules = [
     ['How to fill', 'One row per customer and route. Rows without Customer, POL, POD and a volume are skipped. Do not change the two header rows.'],
     ['Round', 'Chosen on the import screen; one round per file. The voyage of each row is found by the system from its POL and POD.'],
-    ['Customer', 'The agent of the estimate: its name or code exactly as in the system (case, spaces and punctuation are ignored). Unknown names are listed and skipped, never guessed. See the Lists sheet.'],
+    ['Customer', 'The customer of the estimate (Agents/Customers master data), name or code (case, spaces and punctuation are ignored). Optional: an unknown name is listed and the row is saved without a customer. The agent is NOT in the sheet: choose it on the import screen. See the Lists sheet.'],
     ['Booking Status', 'CONFIRMED = Confirmed. PROJECTED or PROSPECT (or empty) = Pending.'],
     ['Comm', 'Commodity, free text (e.g. Rice, MIX).'],
     ['Type (Dry /DG)', 'Normal = Dry containers. OT ... (OT IG, OT OOG) = Open Top. OOG +3 and other notes are kept in the remarks; TEU is still counted by container size. DG sets dangerous goods.'],
@@ -158,10 +158,10 @@ const buildEstimateTemplate = async ({ agents = [], ports = [], containerTypes =
   const ls = wb.addWorksheet('Lists');
   ls.columns = [{ width: 30 }, { width: 14 }, { width: 3 }, { width: 10 }, { width: 28 }, { width: 3 }, { width: 12 }, { width: 8 }, { width: 10 }];
   const head = (c, text) => { const cell = ls.getRow(1).getCell(c); cell.value = text; cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BLUE } }; };
-  head(1, 'Customer (agent name)'); head(2, 'Agent code');
+  head(1, 'Customer name'); head(2, 'Customer code');
   head(4, 'Port code'); head(5, 'Port name');
   head(7, 'Container type'); head(8, 'Size'); head(9, 'Type');
-  agents.forEach((a, i) => { ls.getRow(i + 2).getCell(1).value = a.agentName; ls.getRow(i + 2).getCell(2).value = a.agentCode || ''; });
+  customers.forEach((a, i) => { ls.getRow(i + 2).getCell(1).value = a.customerName; ls.getRow(i + 2).getCell(2).value = a.customerCode || ''; });
   if (ports.length) ports.forEach((p, i) => { ls.getRow(i + 2).getCell(4).value = p.code || p.name; ls.getRow(i + 2).getCell(5).value = p.name || ''; });
   else ls.getRow(2).getCell(5).value = 'Choose a round before downloading to list its ports';
   containerTypes.filter((t) => ['20ft', '40ft'].includes(t.size) && ['Dry', 'Open Top'].includes(t.type))

@@ -4,6 +4,7 @@ const BASE = '/bookings';
 
 export const bookingsService = {
   list:            (params)      => api.get(BASE, { params }),
+  loadingOverview: (params)      => api.get(`${BASE}/loading-overview`, { params }), // totals above the operational rows (2026-12-07)
   // Bookings tabs, first level: one row per voyage (round, voyage, bookings, total TEU, total freight)
   voyageSummary:   (params)      => api.get(`${BASE}/voyage-summary`, { params }),
   // Vessel-first navigation: level 1 = vessels, level 2 = the rounds of a vessel (or one round, by roundId)

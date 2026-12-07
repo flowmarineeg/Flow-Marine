@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useRef, useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -198,10 +199,10 @@ export default function ExpenseForm({ item }) {
         {linkType === 'round' && (
           <div>
             <label className={lc}>Round <span className="text-red-400">*</span></label>
-            <select {...register('roundId', { required: linkType === 'round' ? 'Round is required' : false })} className={`${ic(errors.roundId)} cursor-pointer`}>
+            <DropSelect {...register('roundId', { required: linkType === 'round' ? 'Round is required' : false })} className={`${ic(errors.roundId)} cursor-pointer`}>
               <option value="">Select round…</option>
               {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-            </select>
+            </DropSelect>
             {errors.roundId && <p className={ec}>{errors.roundId.message}</p>}
           </div>
         )}
@@ -210,26 +211,26 @@ export default function ExpenseForm({ item }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={lc}>Round <span className="text-red-400">*</span></label>
-              <select
+              <DropSelect
                 value={cascadeRoundId}
                 onChange={e => { setCascadeRoundId(e.target.value); setValue('voyageId', ''); setValue('portId', ''); }}
                 className={`${ic(!cascadeRoundId)} cursor-pointer`}
               >
                 <option value="">Select round…</option>
                 {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-              </select>
+              </DropSelect>
               {!cascadeRoundId && <p className={ec}>Select a Round to narrow the Voyage list</p>}
             </div>
             <div>
               <label className={lc}>Voyage <span className="text-red-400">*</span></label>
-              <select
+              <DropSelect
                 {...register('voyageId', { required: 'Voyage is required' })}
                 disabled={!cascadeRoundId}
                 className={`${ic(errors.voyageId)} cursor-pointer disabled:opacity-50`}
               >
                 <option value="">Select voyage…</option>
                 {voyages.map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-              </select>
+              </DropSelect>
               {errors.voyageId && <p className={ec}>{errors.voyageId.message}</p>}
             </div>
           </div>
@@ -238,14 +239,14 @@ export default function ExpenseForm({ item }) {
         {linkType === 'port' && (
           <div>
             <label className={lc}>Port <span className="text-red-400">*</span></label>
-            <select
+            <DropSelect
               {...register('portId', { required: linkType === 'port' ? 'Port is required' : false })}
               disabled={!selectedVoyageId}
               className={`${ic(errors.portId)} cursor-pointer disabled:opacity-50`}
             >
               <option value="">Select port…</option>
               {voyagePortOptions.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
-            </select>
+            </DropSelect>
             {errors.portId && <p className={ec}>{errors.portId.message}</p>}
             <p className="mt-1.5 text-[10px] text-gray-400">
               Only this voyage&apos;s own POL/POD are selectable (current schema limitation — a voyage models a single leg).
@@ -261,20 +262,20 @@ export default function ExpenseForm({ item }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={lc}>Expense Type <span className="text-red-400">*</span></label>
-            <select {...register('expenseTypeId', { required: 'Expense type is required', onChange: (e) => onTypeChange(e.target.value) })} className={`${ic(errors.expenseTypeId)} cursor-pointer`}>
+            <DropSelect {...register('expenseTypeId', { required: 'Expense type is required', onChange: (e) => onTypeChange(e.target.value) })} className={`${ic(errors.expenseTypeId)} cursor-pointer`}>
               <option value="">Select type…</option>
               {expenseTypes.map(et => (
                 <option key={et._id} value={et._id}>{et.name} ({et.category})</option>
               ))}
-            </select>
+            </DropSelect>
             {errors.expenseTypeId && <p className={ec}>{errors.expenseTypeId.message}</p>}
           </div>
           <div>
             <label className={lc}>Agent</label>
-            <select {...register('agentId')} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('agentId')} className={`${ic(false)} cursor-pointer`}>
               <option value="">No agent</option>
               {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode} — {a.agentName}</option>)}
-            </select>
+            </DropSelect>
           </div>
         </div>
 
@@ -324,27 +325,27 @@ export default function ExpenseForm({ item }) {
             {postedLocked && <p className="col-span-3 text-[11px] text-amber-700">Posted to the ledger - amount, type, agent, date and paid-by are locked. Reverse it from the Expenses list to change them.</p>}
             <div>
               <label className={lc}>Kind</label>
-              <select {...register('kind')} disabled={!!item?.pdaExpenseId || postedLocked || pdaForced} className={`${ic(false)} cursor-pointer`}>
+              <DropSelect {...register('kind')} disabled={!!item?.pdaExpenseId || postedLocked || pdaForced} className={`${ic(false)} cursor-pointer`}>
                 <option value="FDA">Final (FDA)</option>
                 <option value="PDA">Estimate (PDA)</option>
-              </select>
+              </DropSelect>
             </div>
             <div>
               <label className={lc}>Paid by</label>
-              <select {...register('paidBy')} disabled={postedLocked} className={`${ic(false)} cursor-pointer`}>
+              <DropSelect {...register('paidBy')} disabled={postedLocked} className={`${ic(false)} cursor-pointer`}>
                 <option value="">Not set</option>
                 <option value="PortAgent">Port agent (we owe them)</option>
                 <option value="Company">Company</option>
                 <option value="Partner">A partner directly</option>
-              </select>
+              </DropSelect>
             </div>
             {watchedPaidBy === 'Partner' && (
               <div>
                 <label className={lc}>Partner</label>
-                <select {...register('paidByPartnerId')} disabled={postedLocked} className={`${ic(false)} cursor-pointer`}>
+                <DropSelect {...register('paidByPartnerId')} disabled={postedLocked} className={`${ic(false)} cursor-pointer`}>
                   <option value="">Select partner...</option>
                   {partnerList.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
-                </select>
+                </DropSelect>
               </div>
             )}
           </div>

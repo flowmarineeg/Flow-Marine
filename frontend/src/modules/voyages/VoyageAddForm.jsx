@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -104,27 +105,27 @@ export default function VoyageAddForm({ round, onSuccess, onCancel }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label className={lc}>Direction <span className="text-red-400">*</span></label>
-          <select {...register('direction', { required: true })} className={`${ic(false)} cursor-pointer`}>
+          <DropSelect {...register('direction', { required: true })} className={`${ic(false)} cursor-pointer`}>
             {VOYAGE_DIRECTION.map(d => <option key={d} value={d}>{d}bound ({LETTER[d]})</option>)}
-          </select>
+          </DropSelect>
         </div>
         <div>
           <label className={lc}>From leg <span className="text-red-400">*</span></label>
           {legsLoading ? <div className={`${ic(false)} text-gray-400`}>Loading legs…</div> : (
-            <select {...register('fromLegKey', { required: 'Start leg is required' })} className={`${ic(errors.fromLegKey)} cursor-pointer`}>
+            <DropSelect {...register('fromLegKey', { required: 'Start leg is required' })} className={`${ic(errors.fromLegKey)} cursor-pointer`}>
               <option value="">Select start leg…</option>
               {legs.map(legOption)}
-            </select>
+            </DropSelect>
           )}
           {errors.fromLegKey && <p className={ec}>{errors.fromLegKey.message}</p>}
         </div>
         <div>
           <label className={lc}>To leg <span className="text-red-400">*</span></label>
           {legsLoading ? <div className={`${ic(false)} text-gray-400`}>Loading legs…</div> : (
-            <select {...register('toLegKey', { required: 'End leg is required' })} className={`${ic(errors.toLegKey || sameLeg)} cursor-pointer`}>
+            <DropSelect {...register('toLegKey', { required: 'End leg is required' })} className={`${ic(errors.toLegKey || sameLeg)} cursor-pointer`}>
               <option value="">Select end leg…</option>
               {legs.map(legOption)}
-            </select>
+            </DropSelect>
           )}
           {errors.toLegKey && <p className={ec}>{errors.toLegKey.message}</p>}
           {sameLeg && <p className={ec}>Start and end leg must be different</p>}

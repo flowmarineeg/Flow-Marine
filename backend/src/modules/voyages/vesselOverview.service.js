@@ -12,6 +12,7 @@ const { escapeRegex } = require('../../utils/escapeRegex');
 const { parsePaging } = require('../locations/paging.logic');
 const logic = require('./vesselOverview.logic');
 const { parseLifecycle, isCurrentRound, roundLifecycleQuery, voyageLifecycleQuery } = require('../../utils/lifecycle.logic');
+const { vesselBookingCounts } = require('../bookings/bookingSummary.service');
 
 const HISTORY_ROUNDS_PER_PAGE = 10;
 const VOYAGE_FIELDS = 'roundId voyageNumber voyageName direction status sequence polId podId etd eta atd ata';
@@ -30,7 +31,8 @@ const openRoundsWithVoyages = async (roundFilter) => {
     if (!voyagesByRound.has(k)) voyagesByRound.set(k, []);
     voyagesByRound.get(k).push(v);
   }
-  return { rounds: rounds.filter((r) => voyagesByRound.has(String(r._id))), voyagesByRound };
+  // 2026-12-07 (owner D2): every Planned / Active round counts, also one with no open voyage yet
+  return { rounds, voyagesByRound };
 };
 
 // Capacity rows of the given rounds (cached 60 s by the engine): Map(roundId -> Map(voyageId -> row)).
@@ -79,14 +81,17 @@ const historyVesselList = async (params, search) => {
   const { rounds, voyagesByRound } = await historyRoundsWithVoyages({});
   const vessels = await findVessels(vesselIdsOf(rounds), search);
   const { page, limit, skip } = parsePaging(params);
-  const data = vessels.slice(skip, skip + limit).map((v) => {
+  const all = vessels.map((v) => {
     const own = rounds.filter((r) => String(r.vesselId) === String(v._id));
     return {
       vesselId: v._id, vesselCode: v.vesselCode, vesselName: v.vesselName, rounds: own.length,
       ...logic.historyCounts(own.flatMap((r) => voyagesByRound.get(String(r._id)))),
     };
   });
-  return { data, total: vessels.length, page, limit };
+  const pageRows = all.slice(skip, skip + limit);
+  const counts = await vesselBookingCounts(pageRows.map((r) => r.vesselId), 'history');
+  const data = pageRows.map((r) => ({ ...r, estimatedBookings: counts.get(String(r.vesselId)).estimated, finalBookings: counts.get(String(r.vesselId)).final }));
+  return { data, total: vessels.length, page, limit, summary: logic.historySummary(all) };
 };
 
 // History level 2: the vessel's rounds, newest first, paged; TEU comes from the engine for the rounds on the page.
@@ -118,11 +123,17 @@ const vesselList = async (params = {}) => {
   const pageRounds = rounds.filter((r) => pageIds.has(String(r.vesselId)));
   const capByRound = await capacityRows(pageRounds);
 
+  const workOf = (v) => {
+    const own = rounds.filter((r) => String(r.vesselId) === String(v._id));
+    return logic.workCounts(own, own.flatMap((r) => voyagesByRound.get(String(r._id)) || []));
+  };
+  const bookingCounts = await vesselBookingCounts(pageVessels.map((v) => v._id), 'current');
   const data = pageVessels.map((v) => {
     const own = pageRounds.filter((r) => String(r.vesselId) === String(v._id));
-    return logic.vesselRow(v, blocksOf(own, voyagesByRound, capByRound));
+    const b = bookingCounts.get(String(v._id));
+    return logic.vesselRow(v, blocksOf(own, voyagesByRound, capByRound), { ...workOf(v), estimatedBookings: b.estimated, finalBookings: b.final });
   });
-  return { data, total: vessels.length, page, limit };
+  return { data, total: vessels.length, page, limit, summary: logic.overviewSummary(vessels.map(workOf)) };
 };
 
 /** Level 2: GET /voyages/vessel-overview/:vesselId?lifecycle=&page=&limit= */
@@ -140,10 +151,11 @@ const vesselDetail = async (vesselId, params = {}) => {
   const order = logic.orderRounds(blocks.map((b) => b.round));
   const ordered = order.map((r) => blocks.find((b) => String(b.round._id) === String(r._id)));
   const all = ordered.flatMap((b) => b.voyages);
+  const b = (await vesselBookingCounts([vessel._id], 'current')).get(String(vessel._id));
 
   return {
     vessel: head,
-    totals: { ...logic.totalsOf(all), openVoyages: all.length, openRounds: ordered.length },
+    totals: { ...logic.totalsOf(all), openVoyages: all.length, openRounds: ordered.length, estimatedBookings: b.estimated, finalBookings: b.final },
     rounds: ordered,
   };
 };

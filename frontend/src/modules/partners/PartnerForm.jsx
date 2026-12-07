@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -68,7 +69,7 @@ export default function PartnerForm({ item = null, onSuccess, onCancel }) {
         </div>
         <div>
           <label className={LABEL}>Status</label>
-          <select {...register('status')} className={INPUT}><option>Active</option><option>Inactive</option></select>
+          <DropSelect {...register('status')} className={INPUT}><option>Active</option><option>Inactive</option></DropSelect>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">

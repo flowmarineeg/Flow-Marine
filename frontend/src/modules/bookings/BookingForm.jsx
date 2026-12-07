@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -210,7 +211,7 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
       <SectionCard title="Parties">
         <div>
           <FieldLabel required>Agent</FieldLabel>
-          <select
+          <DropSelect
             {...register('agentId', { required: 'Agent is required' })}
             disabled={isLocked}
             className={`${ic(errors.agentId)} cursor-pointer`}
@@ -221,29 +222,29 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
                 {a.agentCode ? `${a.agentCode} — ` : ''}{a.agentName}
               </option>
             ))}
-          </select>
+          </DropSelect>
           {errors.agentId && <p className={ec}>{errors.agentId.message}</p>}
         </div>
 
         {!isPartnerUser && (
           <div className="mt-4">
             <FieldLabel>Partner (booking given to us by)</FieldLabel>
-            <select {...register('partnerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('partnerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
               <option value="">No partner</option>
               {partners.map(p => <option key={p._id} value={p._id}>{p.code} — {p.name}</option>)}
-            </select>
+            </DropSelect>
           </div>
         )}
 
         {!isPartnerUser && (
           <div className="mt-4">
             <FieldLabel>Customer (optional)</FieldLabel>
-            <select {...register('customerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('customerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
               <option value="">No customer selected</option>
               {customers.map(c => (
                 <option key={c._id} value={c._id}>{c.customerCode} — {c.customerName} ({c.customerType})</option>
               ))}
-            </select>
+            </DropSelect>
           </div>
         )}
 
@@ -286,7 +287,7 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
       <SectionCard title="Cargo & Freight">
         <div>
           <FieldLabel required>Container Type</FieldLabel>
-          <select
+          <DropSelect
             {...register('containerTypeId', { required: 'Container type is required' })}
             disabled={isLocked}
             className={`${ic(errors.containerTypeId)} cursor-pointer`}
@@ -295,7 +296,7 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
             {containerTypes.map(ct => (
               <option key={ct._id} value={ct._id}>{ct.code} — {ct.size} {ct.type}</option>
             ))}
-          </select>
+          </DropSelect>
           {errors.containerTypeId && <p className={ec}>{errors.containerTypeId.message}</p>}
         </div>
 
@@ -361,7 +362,7 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
           </div>
           <div>
             <FieldLabel optional>Container Status</FieldLabel>
-            <select
+            <DropSelect
               {...register('containerStatus')}
               disabled={isLocked}
               className={`${ic(false)} cursor-pointer`}
@@ -370,7 +371,7 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
               {['Full', 'Empty'].map(s => (
                 <option key={s} value={s}>{s}</option>
               ))}
-            </select>
+            </DropSelect>
           </div>
         </div>
 
@@ -433,7 +434,7 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
       {isEditing && !isPartnerUser && (
         <div>
           <FieldLabel>Status</FieldLabel>
-          <select
+          <DropSelect
             {...register('status')}
             disabled={isLocked}
             className={`${ic(false)} cursor-pointer`}
@@ -441,7 +442,7 @@ export default function BookingForm({ item, onSuccess, onCancel, presets = null 
             {BOOKING_STATUS.map(s => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </DropSelect>
         </div>
       )}
 

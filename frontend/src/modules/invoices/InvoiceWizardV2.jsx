@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -93,10 +94,10 @@ export default function InvoiceWizardV2() {
         <div className="flex flex-col gap-4">
           <div>
             <label className={LABEL}>Bill-To party (agent) <span className="text-red-400">*</span></label>
-            <select className={INPUT} value={f.billToAgentId} onChange={e => set({ billToAgentId: e.target.value })}>
+            <DropSelect className={INPUT} value={f.billToAgentId} onChange={e => set({ billToAgentId: e.target.value })}>
               <option value="">Select agent...</option>
               {agents.map(a => <option key={a._id} value={a._id}>{a.agentName} ({a.agentCode})</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <label className={LABEL}>Invoice scope</label>
@@ -111,18 +112,18 @@ export default function InvoiceWizardV2() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={LABEL}>Round {f.invoiceType === 'Round' && <span className="text-red-400">*</span>}</label>
-              <select className={INPUT} value={f.roundId} onChange={e => set({ roundId: e.target.value, voyageId: '' })}>
+              <DropSelect className={INPUT} value={f.roundId} onChange={e => set({ roundId: e.target.value, voyageId: '' })}>
                 <option value="">Select round...</option>
                 {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber}{r.roundName ? ` - ${r.roundName}` : ''}</option>)}
-              </select>
+              </DropSelect>
             </div>
             {f.invoiceType === 'Voyage' && (
               <div>
                 <label className={LABEL}>Voyage <span className="text-red-400">*</span></label>
-                <select className={INPUT} value={f.voyageId} onChange={e => set({ voyageId: e.target.value })}>
+                <DropSelect className={INPUT} value={f.voyageId} onChange={e => set({ voyageId: e.target.value })}>
                   <option value="">Select voyage...</option>
                   {voyages.map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-                </select>
+                </DropSelect>
               </div>
             )}
           </div>

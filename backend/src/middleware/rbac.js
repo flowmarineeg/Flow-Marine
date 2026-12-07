@@ -70,8 +70,18 @@ const hasPermission = async (req, module, action) => {
     if (permission) cache.set(cacheKey, permission, PERM_TTL);
   }
 
+  if (permission?.actions?.hidden) return false; // a hidden module is closed, same as in rbac()
   return !!permission?.actions?.[action];
 };
 
 module.exports = rbac;
 module.exports.hasPermission = hasPermission;
+
+// Operations hub (2026-12-07): the vessel list / vessel head serve the Rounds, Voyages and Tracking tabs, so any one of those
+// modules' read permission is enough (a role with rounds:read but no voyages:read still reaches its tab).
+module.exports.anyRead = (modules) => async (req, res, next) => {
+  try {
+    for (const m of modules) if (await hasPermission(req, m, 'read')) return next();
+    return forbidden(res, `Permission denied: cannot read ${modules.join(' / ')}`);
+  } catch (err) { next(err); }
+};

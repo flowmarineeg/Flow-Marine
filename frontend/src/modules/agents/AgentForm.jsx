@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -267,9 +268,9 @@ export default function AgentForm({ id = null }) {
         <SectionCard title="Status">
           <div style={{ maxWidth: 200 }}>
             <label className={lc}>Status</label>
-            <select {...register('status')} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('status')} className={`${ic(false)} cursor-pointer`}>
               {AGENT_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </DropSelect>
           </div>
         </SectionCard>
 
@@ -280,10 +281,10 @@ export default function AgentForm({ id = null }) {
         <SectionCard title="Accounting">
           <div className="max-w-md">
             <label className={lc}>AR Account</label>
-            <select {...register('receivableAccountId')} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('receivableAccountId')} className={`${ic(false)} cursor-pointer`}>
               <option value="">Select AR account…</option>
               {arAccounts.map(a => <option key={a._id} value={a._id}>{a.code} — {a.name}</option>)}
-            </select>
+            </DropSelect>
           </div>
         </SectionCard>
 

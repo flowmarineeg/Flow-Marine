@@ -588,7 +588,7 @@ export default function VesselDetail({ id }) {
         <SectionHeader icon={MdMyLocation} title="Recent Tracking" iconBg="bg-rose-50" iconColor="text-rose-600"
           action={
             <button
-              onClick={() => router.push(`/tracking?vesselId=${id}`)}
+              onClick={() => router.push(`/operations/${id}?view=tracking`)}
               className="text-xs text-teal-600 font-semibold hover:text-teal-800 transition"
             >
               View all &rarr;

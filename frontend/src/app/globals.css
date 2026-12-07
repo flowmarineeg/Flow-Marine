@@ -642,3 +642,6 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A page whose first element is a sticky tab bar (vessel page) starts flush under the nav bar: no top padding on main. */
+main:has([data-flush-top]) { padding-top: 0 !important; }

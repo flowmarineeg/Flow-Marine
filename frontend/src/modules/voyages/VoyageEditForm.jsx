@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
@@ -116,11 +117,11 @@ export default function VoyageEditForm({ voyage, onSuccess, onCancel }) {
       {/* Status */}
       <div>
         <label className={lc}>Status</label>
-        <select {...register('status')} className={`${ic(false)} cursor-pointer`}>
+        <DropSelect {...register('status')} className={`${ic(false)} cursor-pointer`}>
           {allowedStatuses.map(s => (
             <option key={s} value={s}>{s}{s === voyage.status ? ' (current)' : ''}</option>
           ))}
-        </select>
+        </DropSelect>
         {watchedStatus === 'Cancelled' && voyage.status !== 'Cancelled' && (
           <p className="mt-1 text-[11px] text-red-500">
             Cancelling this voyage also cancels <strong>all of its bookings and estimates</strong>. It is refused if one of them is on a live invoice.

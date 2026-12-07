@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -75,7 +76,7 @@ export function LegRow({ leg, index, total, onChange, onRemove, disabled, agents
           <label className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
             Agent
           </label>
-          <select
+          <DropSelect
             value={leg.agentId}
             onChange={e => update('agentId', e.target.value)}
             disabled={disabled}
@@ -87,7 +88,7 @@ export function LegRow({ leg, index, total, onChange, onRemove, disabled, agents
                 {a.agentCode ? `${a.agentCode} — ` : ''}{a.agentName}
               </option>
             ))}
-          </select>
+          </DropSelect>
         </div>
       </div>
 

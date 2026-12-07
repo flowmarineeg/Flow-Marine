@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -97,18 +98,18 @@ export default function InvoiceList() {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2.5 mb-4">
-        <select value={agentId} onChange={e => { setAgentId(e.target.value); setPage(1); }} className={sc}>
+        <DropSelect value={agentId} onChange={e => { setAgentId(e.target.value); setPage(1); }} className={sc}>
           <option value="">All Agents</option>
           {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode} — {a.agentName}</option>)}
-        </select>
-        <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={sc}>
+        </DropSelect>
+        <DropSelect value={status} onChange={e => { setStatus(e.target.value); setPage(1); }} className={sc}>
           <option value="">All Statuses</option>
           {INVOICE_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <select value={invoiceType} onChange={e => { setInvoiceType(e.target.value); setPage(1); }} className={sc}>
+        </DropSelect>
+        <DropSelect value={invoiceType} onChange={e => { setInvoiceType(e.target.value); setPage(1); }} className={sc}>
           <option value="">All Types</option>
           {INVOICE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-        </select>
+        </DropSelect>
         <input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1); }}
           className="text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-teal-500" />
         <span className="text-gray-400 text-xs">to</span>

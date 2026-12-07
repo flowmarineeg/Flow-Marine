@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useQuery } from '@tanstack/react-query';
 import { useDashboardFilters } from './DashboardFilterContext';
 import { roundsService }  from '@/services/rounds.service';
@@ -48,31 +49,31 @@ export default function DashboardFilterBar() {
     <div className="card p-4 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 items-end gap-3">
       <div className="min-w-0">
         <label className="dash-label">Round</label>
-        <select value={roundId} onChange={e => setFilter('roundId', e.target.value)} className={sc}>
+        <DropSelect value={roundId} onChange={e => setFilter('roundId', e.target.value)} className={sc}>
           <option value="">All Rounds</option>
           {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-        </select>
+        </DropSelect>
       </div>
       <div className="min-w-0">
         <label className="dash-label">Voyage</label>
-        <select value={voyageId} onChange={e => setFilter('voyageId', e.target.value)} disabled={!roundId} className={`${sc} disabled:opacity-50`}>
+        <DropSelect value={voyageId} onChange={e => setFilter('voyageId', e.target.value)} disabled={!roundId} className={`${sc} disabled:opacity-50`}>
           <option value="">All Voyages</option>
           {voyages.map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-        </select>
+        </DropSelect>
       </div>
       <div className="min-w-0">
         <label className="dash-label">Service</label>
-        <select value={serviceId} onChange={e => setFilter('serviceId', e.target.value)} className={sc}>
+        <DropSelect value={serviceId} onChange={e => setFilter('serviceId', e.target.value)} className={sc}>
           <option value="">All Services</option>
           {services.map(s => <option key={s._id} value={s._id}>{s.serviceCode}</option>)}
-        </select>
+        </DropSelect>
       </div>
       <div className="min-w-0">
         <label className="dash-label">Agent</label>
-        <select value={agentId} onChange={e => setFilter('agentId', e.target.value)} className={sc}>
+        <DropSelect value={agentId} onChange={e => setFilter('agentId', e.target.value)} className={sc}>
           <option value="">All Agents</option>
           {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode}</option>)}
-        </select>
+        </DropSelect>
       </div>
       <div className="min-w-0">
         <label className="dash-label">From</label>

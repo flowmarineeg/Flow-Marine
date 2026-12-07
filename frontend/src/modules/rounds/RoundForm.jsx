@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import { vesselsService } from '@/services/vessels.service';
 import { ROUND_STATUS } from '@/utils/constants';
 import { roundPrefix } from '@/utils/roundCode';
 
-export default function RoundForm({ item, onSuccess, onCancel }) {
+export default function RoundForm({ item, onSuccess, onCancel, presetVesselId = '' }) {
   const qc        = useQueryClient();
   const isEditing = !!item;
 
@@ -24,7 +25,7 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm({
     defaultValues: {
       serviceId: item?.serviceId?._id || item?.serviceId || '',
-      vesselId:  item?.vesselId?._id  || item?.vesselId  || '',
+      vesselId:  item?.vesselId?._id  || item?.vesselId  || presetVesselId || '',
       startDate: item?.startDate ? item.startDate.slice(0, 10) : '',
       endDate:   item?.endDate   ? item.endDate.slice(0, 10)   : '',
       status:    item?.status    || 'Planned',
@@ -84,7 +85,7 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
       {/* Service */}
       <div>
         <label className={labelCls}>Service <span className="text-red-400">*</span></label>
-        <select
+        <DropSelect
           {...register('serviceId', { required: 'Service is required' })}
           disabled={isEditing}
           className={`${inputCls(errors.serviceId)} ${isEditing ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
@@ -93,7 +94,7 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
           {services.map(s => (
             <option key={s._id} value={s._id}>{s.serviceCode} — {s.serviceName}</option>
           ))}
-        </select>
+        </DropSelect>
         {errors.serviceId && <p className={errCls}>{errors.serviceId.message}</p>}
         {isEditing && (
           <p className="mt-1 text-[11px] text-amber-500">Service cannot be changed on an existing round</p>
@@ -103,7 +104,7 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
       {/* Vessel */}
       <div>
         <label className={labelCls}>Vessel <span className="text-red-400">*</span></label>
-        <select
+        <DropSelect
           {...register('vesselId', { required: 'Vessel is required' })}
           className={`${inputCls(errors.vesselId)} cursor-pointer`}
         >
@@ -111,7 +112,7 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
           {vessels.map(v => (
             <option key={v._id} value={v._id}>{v.vesselCode} — {v.vesselName}</option>
           ))}
-        </select>
+        </DropSelect>
         {errors.vesselId && <p className={errCls}>{errors.vesselId.message}</p>}
       </div>
 
@@ -165,9 +166,9 @@ export default function RoundForm({ item, onSuccess, onCancel }) {
       {/* Status */}
       <div>
         <label className={labelCls}>Status</label>
-        <select {...register('status')} className={`${inputCls(false)} cursor-pointer`}>
+        <DropSelect {...register('status')} className={`${inputCls(false)} cursor-pointer`}>
           {statusOptions.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </DropSelect>
         {!isEditing && <p className="mt-1 text-[11px] text-gray-400">A new round starts as Planned or Active; it is completed or cancelled later.</p>}
       </div>
 

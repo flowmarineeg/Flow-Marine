@@ -19,6 +19,14 @@ const list = async (req, res, next) => {
   } catch (err) { fail(res, next, err); }
 };
 
+// GET /bookings/loading-overview?voyageId=&roundId=&status=&lifecycle=...  same filters as the list: totals, per line code, audit counts
+const loadingOverview = async (req, res, next) => {
+  try {
+    const { search = '', voyageId = '', agentId = '', roundId = '', partnerId = '', status = '', dateFrom = '', dateTo = '', dischargeStatus = '', portLegKey = '', portId = '', lifecycle = '' } = req.query;
+    return success(res, await bookingService.loadingOverview({ search, voyageId, agentId, roundId, partnerId, status, dateFrom, dateTo, dischargeStatus, portLegKey, portId, lifecycle }, scopeOf(req.user)), 'Loading overview');
+  } catch (err) { fail(res, next, err); }
+};
+
 // GET /bookings/voyage-summary?tab=estimated|operational|discharged|remaining&roundId=&agentId=&partnerId=&status=&search=&page=&limit=
 // One row per voyage with bookings of that kind: round, voyage, bookings, total freight, total TEU.
 const voyageSummary = async (req, res, next) => {
@@ -137,4 +145,4 @@ const exportDischargeList = async (req, res, next) => {
   } catch (err) { fail(res, next, err); }
 };
 
-module.exports = { move, list, voyageSummary, vesselSummary, roundSummary, vesselVoyages, getById, getVoyagePorts, create, update, remove, resolveVoyage, getLookups, dischargeList, exportDischargeList };
+module.exports = { move, list, loadingOverview, voyageSummary, vesselSummary, roundSummary, vesselVoyages, getById, getVoyagePorts, create, update, remove, resolveVoyage, getLookups, dischargeList, exportDischargeList };

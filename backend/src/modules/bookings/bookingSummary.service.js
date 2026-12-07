@@ -214,4 +214,28 @@ const voyageStatusTotals = async (voyageId) => {
   };
 };
 
-module.exports = { voyageSummary, vesselSummary, roundSummary, vesselVoyages, voyageStatusTotals };
+/**
+ * Operations / History overview (2026-12-07): per vessel, how many Estimated bookings (Layer 1) and Final bookings
+ * (Layer 2, status Final Loading only, the revenue rule) sit on its current or history side. Same lifecycle condition as
+ * the lists and the summaries, so the numbers match the Bookings tab. Returns Map(vesselId -> { estimated, final }).
+ */
+const vesselBookingCounts = async (vesselIds, side) => {
+  const out = new Map((vesselIds || []).map((id) => [String(id), { estimated: 0, final: 0 }]));
+  if (!out.size) return out;
+  const rounds = await Round.find({ vesselId: { $in: [...out.keys()] } }).select('vesselId status closeStatus').lean();
+  const roundById = new Map(rounds.map((r) => [String(r._id), r]));
+  const voyages = await Voyage.find({ roundId: { $in: rounds.map((r) => r._id) } }).select('roundId status').lean();
+  const currentIds = voyages.filter((v) => isCurrentVoyage(v, roundById.get(String(v.roundId)))).map((v) => v._id);
+  const vesselOf = new Map(voyages.map((v) => [String(v._id), String(roundById.get(String(v.roundId)).vesselId)]));
+  const base = { voyageId: { $in: voyages.map((v) => v._id) }, $and: [bookingLifecycleQuery(side, currentIds)] };
+  const group = [{ $group: { _id: '$voyageId', n: { $sum: 1 } } }];
+  const [l1, l2] = await Promise.all([
+    ManualBooking.aggregate([{ $match: base }, ...group]),
+    Booking.aggregate([{ $match: { ...base, status: 'Final Loading' } }, ...group]),
+  ]);
+  for (const g of l1) out.get(vesselOf.get(String(g._id))).estimated += g.n;
+  for (const g of l2) out.get(vesselOf.get(String(g._id))).final += g.n;
+  return out;
+};
+
+module.exports = { voyageSummary, vesselSummary, roundSummary, vesselVoyages, voyageStatusTotals, vesselBookingCounts };

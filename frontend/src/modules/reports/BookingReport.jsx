@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reportsService }  from '@/services/reports.service';
@@ -45,31 +46,31 @@ export default function BookingReport() {
         <div className="flex flex-wrap gap-3 items-end">
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Service</p>
-            <select value={filters.serviceId} onChange={e => set('serviceId', e.target.value)} className={rsc}>
+            <DropSelect value={filters.serviceId} onChange={e => set('serviceId', e.target.value)} className={rsc}>
               <option value="">All Services</option>
               {services.map(s => <option key={s._id} value={s._id}>{s.serviceCode}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Voyage</p>
-            <select value={filters.voyageId} onChange={e => set('voyageId', e.target.value)} className={rsc}>
+            <DropSelect value={filters.voyageId} onChange={e => set('voyageId', e.target.value)} className={rsc}>
               <option value="">All Voyages</option>
               {voyages.map(v => <option key={v._id} value={v._id}>{getVoyageLabel(v)}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Agent</p>
-            <select value={filters.agentId} onChange={e => set('agentId', e.target.value)} className={rsc}>
+            <DropSelect value={filters.agentId} onChange={e => set('agentId', e.target.value)} className={rsc}>
               <option value="">All Agents</option>
               {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Status</p>
-            <select value={filters.status} onChange={e => set('status', e.target.value)} className={rsc}>
+            <DropSelect value={filters.status} onChange={e => set('status', e.target.value)} className={rsc}>
               <option value="">All</option>
               {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">From</p>

@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -55,10 +56,10 @@ export function BunkerCategoryForm({ item = null, onSuccess, onCancel }) {
         </div>
         <div>
           <label className={lbl}>Status <Req /></label>
-          <select {...register('status')} className={inp(false)}>
+          <DropSelect {...register('status')} className={inp(false)}>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
-          </select>
+          </DropSelect>
         </div>
       </div>
       <p className="text-[11px] text-gray-400">Lower order numbers are listed first. Deactivating a category keeps its items.</p>
@@ -89,10 +90,10 @@ export function BunkerTypeForm({ item = null, categoryId = '', categories = [], 
     <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="flex flex-col gap-4">
       <div>
         <label className={lbl}>Category <Req /></label>
-        <select {...register('categoryId', { required: 'Category is required' })} className={inp(errors.categoryId)}>
+        <DropSelect {...register('categoryId', { required: 'Category is required' })} className={inp(errors.categoryId)}>
           <option value="">Select category…</option>
           {categories.map((c) => <option key={c._id} value={c._id}>{c.name}{c.status === 'Inactive' ? ' (inactive)' : ''}</option>)}
-        </select>
+        </DropSelect>
         <Err e={errors.categoryId} />
       </div>
       <div>
@@ -103,10 +104,10 @@ export function BunkerTypeForm({ item = null, categoryId = '', categories = [], 
       <div className="grid grid-cols-3 gap-3">
         <div>
           <label className={lbl}>Unit <Req /></label>
-          <select {...register('unit', { required: 'Unit is required' })} className={inp(errors.unit)}>
+          <DropSelect {...register('unit', { required: 'Unit is required' })} className={inp(errors.unit)}>
             <option value="">Select…</option>
             {BUNKER_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
+          </DropSelect>
           <Err e={errors.unit} />
         </div>
         <div>
@@ -116,10 +117,10 @@ export function BunkerTypeForm({ item = null, categoryId = '', categories = [], 
         </div>
         <div>
           <label className={lbl}>Status <Req /></label>
-          <select {...register('status')} className={inp(false)}>
+          <DropSelect {...register('status')} className={inp(false)}>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
-          </select>
+          </DropSelect>
         </div>
       </div>
       <p className="text-[11px] text-gray-400">MT = metric tonnes, L = litres, m3 = cubic metres. A name can be used once per category.</p>

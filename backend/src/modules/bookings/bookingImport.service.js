@@ -13,6 +13,8 @@ const { invalidateRoundCache } = require('../capacity/capacity.service');
 const { SAVEABLE, pickExisting, classifyExisting, markDuplicates, assertManifestComplete, sweepTargets } = require('./importRules.logic');
 const { loadBookableRound, loadRoundVoyages, match, describe } = require('./bookingVoyage.service');
 const { assertPartner } = require('./partnerScope');
+const LL = require('./loadingList.logic');
+const { resolvePort } = require('./estimateImport.logic'); // port names / codes + the alias file (NSA, PZU ...)
 
 // ── Sprint 042 — single source of truth for the import's recognized columns.
 // Used by BOTH the downloadable blank template (buildImportTemplate) AND the
@@ -111,9 +113,11 @@ const validateRow = (row) => {
     errors.push('Container Number is required');
   if (!row.pol) errors.push('POL is required');
   if (!row.pod) errors.push('POD is required');
-  if (!row.containerType && !row.containerSize) errors.push('Container Type is required');
+  const loadingList = !!(row.isoCode && String(row.isoCode).trim()); // loading list rows: the ISO code gives the type, there is no rate column
+  if (!row.containerType && !row.containerSize && !loadingList) errors.push('Container Type is required');
   // Sprint 025: quantity removed from Layer 2; one row = one container
-  if (row.rate === undefined || row.rate === '' || isNaN(Number(row.rate)) || Number(row.rate) < 0)
+  const blankRate = row.rate === undefined || row.rate === null || String(row.rate).trim() === '';
+  if (!(loadingList && blankRate) && (blankRate || isNaN(Number(row.rate)) || Number(row.rate) < 0))
     errors.push('Rate must be a non-negative number');
   // Sprint 026: currency removed; containerStatus required; dgPercent -> imdgCode
   if (!row.containerStatus) errors.push('Container Status is required');
@@ -137,6 +141,17 @@ const inTransaction = async (fn) => {
     await s.withTransaction(async () => { out = await fn(s); });
     return out;
   } finally { s.endSession(); }
+};
+
+// The loading list columns of an analysed row (only the ones the file carried, so a plain booking file leaves them alone).
+const loadingFields = (r) => {
+  if (r._auditFlag === undefined) return {};
+  return {
+    isoCode: r.isoCode || null, lineCode: r.lineCode ? String(r.lineCode).trim().toUpperCase() : null, boxOperator: r.boxOperator || null,
+    moveType: LL.mapMoveType(r.moveType), terminalStatus: LL.mapTerminalStatus(r.terminalStatus),
+    fpodId: r._resolvedFpod ? r._resolvedFpod._id : null, oogDim: r.oogDim && r.oogDim !== '-' ? r.oogDim : null,
+    podAgentDetails: r.podAgentDetails || null, auditFlag: r._auditFlag || null,
+  };
 };
 
 const voyageView = (c) => (c ? {
@@ -207,17 +222,23 @@ const analyseRows = async ({ rows, agentId, roundId, importType, scope = null })
     const errors = validateRow(row);
     const cntr = normCntr(row.containerNumber);
 
-    const ct =
+    let ct =
       ctMap[`${row.containerType}:${row.containerSize}`.toUpperCase()] ||
       ctMap[(row.containerType || '').toUpperCase()]                    ||
       ctMap[(row.containerSize || '').toUpperCase()]                    ||
       null;
+    if (!ct && row.isoCode) {
+      ct = LL.containerTypeOfIso(row.isoCode, containerTypes);
+      if (!ct) errors.push(`No container type in the system for ISO code "${row.isoCode}" (add it under Container types)`);
+    }
     if (!ct && (row.containerType || row.containerSize)) {
       errors.push(`Container type "${((row.containerType || '') + ' ' + (row.containerSize || '')).trim()}" not found in system`);
     }
 
-    const polPort = portMap[(row.pol || '').trim().toUpperCase()] || null;
-    const podPort = portMap[(row.pod || '').trim().toUpperCase()] || null;
+    const polPort = resolvePort(row.pol, portMap).port || null;
+    const podPort = resolvePort(row.pod, portMap).port || null;
+    const fpodPort = row.fpod && String(row.fpod).trim() !== '-' ? resolvePort(row.fpod, portMap).port || null : null;
+    if (row.fpod && String(row.fpod).trim() !== '-' && !fpodPort) errors.push(`FPOD "${row.fpod}" not found in system`);
     if (row.pol && !polPort) errors.push(`POL "${row.pol}" not found in system`);
     if (row.pod && !podPort) errors.push(`POD "${row.pod}" not found in system`);
     if (polPort && podPort && String(polPort._id) === String(podPort._id)) errors.push('POL and POD cannot be the same port');
@@ -263,6 +284,15 @@ const analyseRows = async ({ rows, agentId, roundId, importType, scope = null })
       dg:              row.dg              || '',
       imdgCode:        row.imdgCode        || '',
       containerStatus: row.containerStatus || '',
+      isoCode:         row.isoCode ? String(row.isoCode).trim().toUpperCase() : '',
+      lineCode:        row.lineCode        || '',
+      boxOperator:     row.boxOperator     || '',
+      moveType:        row.moveType        || '',
+      terminalStatus:  row.terminalStatus  || '',
+      fpod:            row.fpod            || '',
+      oogDim:          row.oogDim          || '',
+      podAgentDetails: row.podAgentDetails || '',
+      _resolvedFpod: fpodPort ? { _id: String(fpodPort._id), name: fpodPort.name, code: fpodPort.code } : null,
       voyageOverrideId: row.voyageOverrideId || '',
       _resolvedCt:  ct      ? { _id: String(ct._id), code: ct.code, size: ct.size, type: ct.type } : null,
       _resolvedPol: polPort ? { _id: String(polPort._id), name: polPort.name, code: polPort.code } : null,
@@ -277,7 +307,18 @@ const analyseRows = async ({ rows, agentId, roundId, importType, scope = null })
       _existingBookingNumber: existingDoc?.bookingNumber || null,
     };
   });
-  return { rows: markDuplicates(out), roundVoyageIds };
+  const marked = markDuplicates(out);
+  // Loading list audit flag (the sheet's Audit_Flag), computed by the system; shown in the preview and stored on save.
+  marked.forEach((r) => {
+    if (!r.isoCode && !r.moveType && !r.terminalStatus) return; // a plain booking file: no loading list columns
+    const dup = (r._errors || []).some((e) => /more than once/.test(e));
+    r._auditFlag = LL.auditFlag({
+      containerNumber: r.containerNumber, isoCode: r.isoCode, containerStatus: normContainerStatus(r.containerStatus),
+      moveType: LL.mapMoveType(r.moveType), terminalStatus: LL.mapTerminalStatus(r.terminalStatus), vgm: parseNum(r.vgm),
+      pol: r._resolvedPol?.code || r.pol, pod: r._resolvedPod?.code || r.pod, fpod: r._resolvedFpod?.code || r.fpod,
+    }, { duplicate: dup });
+  });
+  return { rows: marked, roundVoyageIds };
 };
 
 // ── Preview ───────────────────────────────────────────────────────────────────
@@ -305,7 +346,7 @@ const saveImport = async ({ rows, agentId, roundId, importType, createdBy, partn
   const autoNumbers = await nextNumberBatch('booking', needsNumber.length); // outside the transaction: a rollback burns numbers, never duplicates
   let autoIdx = 0;
   const docs = toInsert.map((r) => {
-    const freightRate = Number(r.rate);
+    const freightRate = Number(r.rate) || 0;
     const dgFlag = parseDg(r.dg);
     return {
       bookingNumber:   r.bookingNumber?.trim() || autoNumbers[autoIdx++],
@@ -329,6 +370,7 @@ const saveImport = async ({ rows, agentId, roundId, importType, createdBy, partn
       dg:              dgFlag,
       imdgCode:        dgFlag ? (r.imdgCode?.trim() || null) : null,
       containerStatus: normContainerStatus(r.containerStatus),
+      ...loadingFields(r),
       remarks:         `Imported (${importType})`,
       status:          'Pending',
       createdBy,
@@ -337,7 +379,7 @@ const saveImport = async ({ rows, agentId, roundId, importType, createdBy, partn
   });
 
   const ops = toUpdate.map((r) => {
-    const freightRate = Number(r.rate);
+    const freightRate = Number(r.rate) || 0;
     const dgFlag = parseDg(r.dg);
     const $set = {
       voyageId:        r._resolvedVoyage._id,
@@ -359,6 +401,7 @@ const saveImport = async ({ rows, agentId, roundId, importType, createdBy, partn
     if (r.commodity      !== undefined) $set.commodity      = r.commodity      || null;
     if (r.vgm            !== undefined) $set.vgm            = parseNum(r.vgm);
     if (r.containerStatus !== undefined) $set.containerStatus = normContainerStatus(r.containerStatus);
+    if (r._auditFlag !== undefined) Object.assign($set, loadingFields(r));
     return { updateOne: { filter: { _id: r._existingId, status: { $in: ['Pending', 'Confirmed'] } }, update: { $set } } };
   });
 

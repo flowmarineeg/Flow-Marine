@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Chart, registerables } from 'chart.js';
@@ -92,10 +93,10 @@ export default function RevenueReport() {
         <div className="flex flex-wrap gap-3 items-end">
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Service</p>
-            <select value={serviceId} onChange={e => setServiceId(e.target.value)} className={rsc}>
+            <DropSelect value={serviceId} onChange={e => setServiceId(e.target.value)} className={rsc}>
               <option value="">All Services</option>
               {services.map(s => <option key={s._id} value={s._id}>{s.serviceCode} — {s.serviceName}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">ETD From</p>

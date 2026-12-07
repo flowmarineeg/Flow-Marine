@@ -30,11 +30,23 @@ const summary = async (req, res, next) => {
   } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
 };
 
+// The vessel hub is open to rounds / voyages / tracking readers: booking counts are shown only to those who can read bookings.
+const stripBookingCounts = (v) => {
+  if (Array.isArray(v)) return v.map(stripBookingCounts);
+  if (v && typeof v === 'object' && !(v instanceof Date) && typeof v.toObject !== 'function') {
+    const o = {};
+    for (const [k, x] of Object.entries(v)) if (k !== 'estimatedBookings' && k !== 'finalBookings') o[k] = stripBookingCounts(x);
+    return o;
+  }
+  return v;
+};
+const withBookingScope = async (req, data) => ((await rbac.hasPermission(req, 'bookings', 'read')) ? data : stripBookingCounts(data));
+
 // GET /voyages/vessel-overview?lifecycle=  — level 1: vessels with open voyages (default) or with history voyages
 const vesselOverview = async (req, res, next) => {
   try {
-    const { data, total, page, limit } = await vesselOverviewService.vesselList(req.query);
-    return success(res, data, 'Vessels retrieved', 200, paginate(total, page, limit));
+    const { data, total, page, limit, summary } = await vesselOverviewService.vesselList(req.query);
+    return success(res, await withBookingScope(req, JSON.parse(JSON.stringify(data))), 'Vessels retrieved', 200, { ...paginate(total, page, limit), summary: await withBookingScope(req, summary) });
   } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
 };
 
@@ -42,7 +54,7 @@ const vesselOverview = async (req, res, next) => {
 const vesselOverviewDetail = async (req, res, next) => {
   try {
     const { paging, ...data } = await vesselOverviewService.vesselDetail(req.params.vesselId, req.query);
-    return success(res, data, 'Vessel voyages retrieved', 200, paging ? paginate(paging.total, paging.page, paging.limit) : null);
+    return success(res, await withBookingScope(req, JSON.parse(JSON.stringify(data))), 'Vessel voyages retrieved', 200, paging ? paginate(paging.total, paging.page, paging.limit) : null);
   } catch (err) { if (err.status) return error(res, err.message, err.status); next(err); }
 };
 

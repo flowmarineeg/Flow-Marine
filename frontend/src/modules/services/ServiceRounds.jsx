@@ -25,7 +25,7 @@ export default function ServiceRounds({ serviceId }) {
     <div>
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-semibold text-gray-600">Rounds on this service</h2>
-        {can('rounds', 'create') && <Button onClick={() => router.push('/rounds')}>Go to Rounds</Button>}
+        {can('rounds', 'create') && <Button onClick={() => router.push('/operations')}>Go to Rounds</Button>}
       </div>
       {rounds.length === 0 ? (
         <p className="text-sm text-gray-400">No rounds yet. Create one from the Rounds screen; its voyages are generated from this route.</p>

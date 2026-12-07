@@ -6,12 +6,31 @@
 const mongoose = require('mongoose');
 const Voyage = require('./voyage.model');
 const TrackingHistory = require('../tracking/trackingHistory.model');
+const PortCall = require('../portCalls/portCall.model');
+const { stageOf, ACTUAL_ORDER } = require('../portCalls/portCall.logic');
 const Invoice = require('../invoices/invoice.model');
 const { BookingItem, InvoiceLine } = require('../billing/billing.models');
 const { computeRoundCapacity } = require('../capacity/capacity.service');
 const { voyageStatusTotals } = require('../bookings/bookingSummary.service');
 const { BASE_CURRENCY } = require('../../utils/money');
 const logic = require('./voyageSummary.logic');
+
+// Where the vessel has been, for the port strip: the old tracking entries (legacy, no new ones) plus the port calls recorded
+// on the vessel's Tracking tab (2026-12-07), mapped to the same status words, oldest first.
+const STAGE_STATUS = { Alongside: 'At Port', 'At Anchorage': 'Anchored', Departed: 'Departed' };
+const trackingFor = async (voyageId) => {
+  const [legacy, calls] = await Promise.all([
+    TrackingHistory.find({ voyageId }).sort({ lastUpdate: 1 }).select('portId status lastUpdate').limit(500).lean(),
+    PortCall.find({ voyageId }).select('portId events').lean(),
+  ]);
+  const fresh = calls.map((c) => {
+    const status = STAGE_STATUS[stageOf(c.events || {})];
+    // actual events only: a planned ETD must not make the last update look like the future
+    const times = ACTUAL_ORDER.map((k) => (c.events || {})[k]).filter(Boolean).map((d) => new Date(d).getTime());
+    return status && times.length ? { portId: c.portId, status, lastUpdate: new Date(Math.max(...times)) } : null;
+  }).filter(Boolean);
+  return [...legacy, ...fresh].sort((a, b) => new Date(a.lastUpdate) - new Date(b.lastUpdate));
+};
 
 // Issued invoices only (a Draft or Cancelled invoice is not revenue); notes are not netted per voyage (they carry no voyage).
 const ISSUED = ['Issued', 'Partially Paid', 'Paid', 'Overdue'];
@@ -57,7 +76,7 @@ const getSummary = async (id, { canSeeRevenue = false } = {}) => {
 
   const [totals, tracking, invoiced] = await Promise.all([
     voyageStatusTotals(voyage._id),
-    TrackingHistory.find({ voyageId: voyage._id }).sort({ lastUpdate: 1 }).select('portId status lastUpdate').limit(500).lean(),
+    trackingFor(voyage._id),
     canSeeRevenue ? invoicedForVoyage(voyage._id) : Promise.resolve(null),
   ]);
 

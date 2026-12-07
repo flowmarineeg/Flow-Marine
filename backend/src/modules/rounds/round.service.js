@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+require('../portCalls/portCall.model'); // registered for hardDelete (mongoose.model('PortCall'))
 const Round   = require('./round.model');
 const Voyage  = require('../voyages/voyage.model');
 const Route   = require('../routes/route.model');
@@ -89,8 +90,12 @@ const assertNoOpenBookings = async (round) => {
 };
 
 // ─── List ─────────────────────────────────────────────────────────────────────
-const list = async ({ page = DEFAULT_PAGE, limit = DEFAULT_LIMIT, search = '', status = '', serviceId = '', lifecycle = '' } = {}) => {
+const list = async ({ page = DEFAULT_PAGE, limit = DEFAULT_LIMIT, search = '', status = '', serviceId = '', lifecycle = '', vesselId = '' } = {}) => {
   const query = {};
+  if (vesselId) {
+    if (!mongoose.isValidObjectId(String(vesselId))) throw new AppError(400, 'Invalid vessel', 'INVALID_VESSEL');
+    query.vesselId = vesselId; // the vessel hub (2026-12-07)
+  }
   const side = parseLifecycle(lifecycle);
   if (side) query.$and = [roundLifecycleQuery(side)]; // a status filter can only narrow inside the side
   if (status)    query.status    = status;
@@ -393,11 +398,13 @@ const hardDelete = async (id) => {
     // Audit H5: ledger lines / settlements / reserve / posted expenses / invoiced items block the delete
     const { assertNoDependents, DEPENDENTS } = require('../../utils/dependents');
     await assertNoDependents('round', id, DEPENDENTS.round, { session });
-    await assertNoDependents('voyage', { $in: voyageIds }, DEPENDENTS.voyage, { session });
+    // deleting a round deletes its own voyages (the one allowed cascade), so their tracking port calls go too: not a blocker here
+    await assertNoDependents('voyage', { $in: voyageIds }, DEPENDENTS.voyage.filter((d) => d.model !== 'PortCall'), { session });
     await mongoose.model('PartnerTransfer').deleteMany({ roundId: id, status: 'Suggested' }, { session });
     await mongoose.model('PartnerSettlement').deleteMany({ roundId: id, status: 'Draft' }, { session });
     await mongoose.model('BookingItem').deleteMany({ $or: [{ roundId: id }, { voyageId: { $in: voyageIds } }], locked: false }, { session });
 
+    await mongoose.model('PortCall').deleteMany({ voyageId: { $in: voyageIds } }, { session }); // tracking facts (2026-12-07)
     if (voyageIds.length) await Voyage.deleteMany({ _id: { $in: voyageIds } }, { session });
     await Round.findByIdAndDelete(id, { session });
   });

@@ -1,9 +1,25 @@
 'use client';
 import { Suspense } from 'react';
+import { usePermission } from '@/context/PermissionContext';
+import { opsModuleOf } from '@/utils/operationsAccess';
+import PageGuard from '@/components/ui/PageGuard';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import HistoryView from '@/modules/history/HistoryView';
-// HistoryView keeps the view / vessel / round in the URL (useSearchParams), so it needs a Suspense boundary.
-// It applies the page guard itself, because the permission depends on the chosen view.
+import OperationsOverview from '@/modules/operations/OperationsOverview';
+import BookingList from '@/modules/bookings/BookingList';
+
+// History = the Operations layout over finished work (2026-12-07): vessel list with a card row, then /history/<vesselId>.
+// A user who cannot read voyages (a partner user) keeps the bookings-only history, as before.
 export default function HistoryPage() {
-  return <Suspense fallback={<LoadingSpinner fullPage />}><HistoryView /></Suspense>;
+  const { can, isHidden } = usePermission();
+  const opsModule = opsModuleOf(can, isHidden);
+  const staff = !!opsModule;
+  return staff ? (
+    <PageGuard module={opsModule}>
+      <Suspense fallback={<LoadingSpinner fullPage />}><OperationsOverview lifecycle="history" /></Suspense>
+    </PageGuard>
+  ) : (
+    <PageGuard module="bookings">
+      <Suspense fallback={<LoadingSpinner fullPage />}><BookingList lifecycle="history" /></Suspense>
+    </PageGuard>
+  );
 }

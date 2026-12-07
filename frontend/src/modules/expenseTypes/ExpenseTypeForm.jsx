@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -155,7 +156,7 @@ export default function ExpenseTypeForm({ item = null, onSuccess, onCancel }) {
 
         {/* Category dropdown */}
         <div className="relative">
-          <select
+          <DropSelect
             {...register('category', { required: 'Category is required' })}
             className={`${ic(errors.category)} cursor-pointer pr-8`}
           >
@@ -163,7 +164,7 @@ export default function ExpenseTypeForm({ item = null, onSuccess, onCancel }) {
             {categories.map(c => (
               <option key={c._id} value={c.name}>{c.name}</option>
             ))}
-          </select>
+          </DropSelect>
         </div>
         {errors.category && <p className={ec}>{errors.category.message}</p>}
 
@@ -242,7 +243,7 @@ export default function ExpenseTypeForm({ item = null, onSuccess, onCancel }) {
                 className="text-[12px] border border-teal-400 rounded-lg px-2.5 py-1 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 w-40"
               />
               {/* Sprint 035 — classification for the new category */}
-              <select
+              <DropSelect
                 value={newCatClass}
                 onChange={e => setNewCatClass(e.target.value)}
                 title="Voyage Profitability classification"
@@ -250,7 +251,7 @@ export default function ExpenseTypeForm({ item = null, onSuccess, onCancel }) {
               >
                 <option value="Other Voyage Cost">Other</option>
                 <option value="Voyage Cost">Voyage</option>
-              </select>
+              </DropSelect>
               <button
                 type="button"
                 onClick={handleSaveNewCat}
@@ -294,16 +295,16 @@ export default function ExpenseTypeForm({ item = null, onSuccess, onCancel }) {
         <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Cost classification & accounting</p>
         <div>
           <label className={lc}>Operational Level <span className="text-red-400">*</span></label>
-          <select {...register('operationalLevel', { required: true })} className={ic(false)}>
+          <DropSelect {...register('operationalLevel', { required: true })} className={ic(false)}>
             {OPERATIONAL_LEVELS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          </DropSelect>
         </div>
         <div>
           <label className={lc}>Expense Account <span className="text-red-400">*</span></label>
-          <select {...register('expenseAccountId', { required: 'Expense account is required' })} className={ic(errors.expenseAccountId)}>
+          <DropSelect {...register('expenseAccountId', { required: 'Expense account is required' })} className={ic(errors.expenseAccountId)}>
             <option value="">Select expense account…</option>
             {expenseAccounts.map(a => <option key={a._id} value={a._id}>{a.code} — {a.name}</option>)}
-          </select>
+          </DropSelect>
           {errors.expenseAccountId && <p className={ec}>{errors.expenseAccountId.message}</p>}
         </div>
         <label className="flex items-center gap-2 text-[13px] text-gray-700 cursor-pointer">
@@ -313,10 +314,10 @@ export default function ExpenseTypeForm({ item = null, onSuccess, onCancel }) {
         {requiresPda && (
           <div>
             <label className={lc}>Accrual Account <span className="text-red-400">*</span></label>
-            <select {...register('accrualAccountId', { validate: (v) => !!v || 'Accrual account is required when PDA is enabled' })} className={ic(errors.accrualAccountId)}>
+            <DropSelect {...register('accrualAccountId', { validate: (v) => !!v || 'Accrual account is required when PDA is enabled' })} className={ic(errors.accrualAccountId)}>
               <option value="">Select accrual account…</option>
               {accrualAccounts.map(a => <option key={a._id} value={a._id}>{a.code} — {a.name}</option>)}
-            </select>
+            </DropSelect>
             {errors.accrualAccountId && <p className={ec}>{errors.accrualAccountId.message}</p>}
           </div>
         )}

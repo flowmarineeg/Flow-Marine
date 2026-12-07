@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -101,7 +102,7 @@ function AgreementsTab({ agentId }) {
             <div><label className={LABEL}>Valid from</label><input type="date" className={INPUT} value={form.validFrom} onChange={e => set({ validFrom: e.target.value })} /></div>
             <div><label className={LABEL}>Valid to</label><input type="date" className={INPUT} value={form.validTo} onChange={e => set({ validTo: e.target.value })} /></div>
             <div><label className={LABEL}>Currency</label><input className={`${INPUT} uppercase`} maxLength={3} value={form.currency} onChange={e => set({ currency: e.target.value.toUpperCase() })} /></div>
-            <div><label className={LABEL}>Status</label><select className={INPUT} value={form.status} onChange={e => set({ status: e.target.value })}><option>Active</option><option>Inactive</option></select></div>
+            <div><label className={LABEL}>Status</label><DropSelect className={INPUT} value={form.status} onChange={e => set({ status: e.target.value })}><option>Active</option><option>Inactive</option></DropSelect></div>
           </div>
           <p className={LABEL}>Charge agreement</p>
           <div className="grid grid-cols-4 gap-3 mb-3">
@@ -121,12 +122,12 @@ function AgreementsTab({ agentId }) {
             Earns booking commission <span className="text-gray-400 text-[12px]">(nothing accrues unless this is on and a rule is chosen)</span>
           </label>
           <div className="grid grid-cols-3 gap-3 mb-3">
-            <select className={INPUT} value={form.rule} onChange={e => set({ rule: e.target.value })}>
+            <DropSelect className={INPUT} value={form.rule} onChange={e => set({ rule: e.target.value })}>
               <option value="">No commission</option>
               <option value="fixedPerContainer">Fixed per container</option>
               <option value="fixedPerBooking">Fixed per booking</option>
               <option value="percentOfRate">Percent of invoice</option>
-            </select>
+            </DropSelect>
             {form.rule && form.rule !== 'percentOfRate' && <input className={INPUT} placeholder={`Amount (${form.currency})`} value={form.amount} onChange={e => set({ amount: e.target.value })} />}
             {form.rule === 'percentOfRate' && <input className={INPUT} placeholder="Percent, e.g. 2.5" value={form.percent} onChange={e => set({ percent: e.target.value })} />}
           </div>
@@ -225,10 +226,10 @@ function SettlementTab({ agentId, currency }) {
     <div className="flex flex-col gap-4">
       <div style={{ maxWidth: 320 }}>
         <label className={LABEL}>Round</label>
-        <select className={INPUT} value={roundId} onChange={e => { setRoundId(e.target.value); setPreview(null); }}>
+        <DropSelect className={INPUT} value={roundId} onChange={e => { setRoundId(e.target.value); setPreview(null); }}>
           <option value="">Select round...</option>
           {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber}{r.roundName ? ` - ${r.roundName}` : ''}</option>)}
-        </select>
+        </DropSelect>
       </div>
 
       {roundId && canOffset && (

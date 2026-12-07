@@ -14,7 +14,7 @@ const ACTIONS = [
   { module: 'bookings', label: '⭱ Import Bookings',     href: '/bookings/import' },
   { module: 'expenses', label: '+ New Expense',          href: '/expenses/new' },
   { module: 'invoices', label: '+ New Invoice',          href: '/invoices/new' },
-  { module: 'rounds',   label: '+ New Round',            href: '/rounds' },
+  { module: 'rounds',   label: '+ New Round',            href: '/operations' },
 ];
 
 export default function QuickActionsWidget() {

@@ -80,8 +80,41 @@ const roundBlock = (round, voyages, capRows) => {
   };
 };
 
-/** Level 1 row of one vessel from its round blocks (open rounds that have open voyages). */
-const vesselRow = (vessel, blocks) => {
+const UNDER_WAY_STATUSES = Object.freeze(['Departed', 'In Transit', 'Arrived']);
+
+/**
+ * Operations overview counts (2026-12-07): rounds by status and open voyages by kind. `rounds` = open round docs,
+ * `voyages` = their voyage docs. Scheduled = status Scheduled, under way = Departed / In Transit / Arrived.
+ */
+const workCounts = (rounds, voyages) => ({
+  activeRounds: (rounds || []).filter((r) => r.status === 'Active').length,
+  plannedRounds: (rounds || []).filter((r) => r.status === 'Planned').length,
+  openVoyages: (voyages || []).filter((v) => isOpenVoyage(v.status)).length,
+  scheduledVoyages: (voyages || []).filter((v) => v.status === 'Scheduled').length,
+  underWayVoyages: (voyages || []).filter((v) => UNDER_WAY_STATUSES.includes(v.status)).length,
+});
+
+/** The card row of the Operations page: the sum of the vessel rows' counts, plus the number of vessels. */
+const overviewSummary = (rows) => (rows || []).reduce((s, r) => ({
+  vessels: s.vessels + 1,
+  activeRounds: s.activeRounds + (r.activeRounds || 0),
+  plannedRounds: s.plannedRounds + (r.plannedRounds || 0),
+  openVoyages: s.openVoyages + (r.openVoyages || 0),
+  scheduledVoyages: s.scheduledVoyages + (r.scheduledVoyages || 0),
+  underWayVoyages: s.underWayVoyages + (r.underWayVoyages || 0),
+}), { vessels: 0, activeRounds: 0, plannedRounds: 0, openVoyages: 0, scheduledVoyages: 0, underWayVoyages: 0 });
+
+/** The card row of the History page: totals over the vessel rows. */
+const historySummary = (rows) => (rows || []).reduce((s, r) => ({
+  vessels: s.vessels + 1,
+  rounds: s.rounds + (r.rounds || 0),
+  voyages: s.voyages + (r.voyages || 0),
+  completed: s.completed + (r.completed || 0),
+  cancelled: s.cancelled + (r.cancelled || 0),
+}), { vessels: 0, rounds: 0, voyages: 0, completed: 0, cancelled: 0 });
+
+/** Level 1 row of one vessel from its round blocks (open rounds; a round may have no open voyage yet). `counts` = workCounts + booking counts. */
+const vesselRow = (vessel, blocks, counts = null) => {
   const ordered = orderRounds(blocks.map((b) => b.round)).map((r) => blocks.find((b) => String(b.round._id) === String(r._id)));
   const allVoyages = ordered.flatMap((b) => b.voyages);
   const first = ordered[0]?.round || null;
@@ -98,6 +131,7 @@ const vesselRow = (vessel, blocks) => {
     nextVoyage: next,
     extraVoyages: Math.max(0, allVoyages.length - 1),
     openVoyages: allVoyages.length,
+    ...(counts || {}),
     bookedTEU: t.bookedTEU,
     peakUtilisationPct: t.peakUtilisationPct,
     overbooked: t.overbooked,
@@ -135,4 +169,5 @@ module.exports = {
   historyCounts, orderHistoryRounds, historyBlock,
   OPEN_ROUND_STATUSES, OPEN_VOYAGE_STATUSES, isOpenRound, isOpenVoyage,
   orderRounds, nextVoyage, voyageNumbers, totalsOf, roundBlock, vesselRow,
+  UNDER_WAY_STATUSES, workCounts, overviewSummary, historySummary,
 };

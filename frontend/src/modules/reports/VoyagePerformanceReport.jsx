@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Chart, registerables } from 'chart.js';
@@ -121,42 +122,42 @@ export default function VoyagePerformanceReport() {
         <div className="flex flex-wrap gap-3 items-end">
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Service</p>
-            <select value={serviceId} onChange={e => { setServiceId(e.target.value); setRoundId(''); }} className={rsc}>
+            <DropSelect value={serviceId} onChange={e => { setServiceId(e.target.value); setRoundId(''); }} className={rsc}>
               <option value="">All Services</option>
               {services.map(s => <option key={s._id} value={s._id}>{s.serviceCode}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Round</p>
-            <select value={roundId} onChange={e => setRoundId(e.target.value)} className={rsc}>
+            <DropSelect value={roundId} onChange={e => setRoundId(e.target.value)} className={rsc}>
               <option value="">All Rounds</option>
               {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Status</p>
-            <select value={status} onChange={e => setStatus(e.target.value)} className={rsc}>
+            <DropSelect value={status} onChange={e => setStatus(e.target.value)} className={rsc}>
               <option value="">All</option>
               {VOYAGE_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </DropSelect>
           </div>
           {/* Sprint 038 refinement 4 — Booking Source (Estimated/Actual/Combined) */}
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Booking Source</p>
-            <select value={bookingSource} onChange={e => setBookingSource(e.target.value)} className={rsc}>
+            <DropSelect value={bookingSource} onChange={e => setBookingSource(e.target.value)} className={rsc}>
               <option value="L1">Layer 1 (Estimated)</option>
               <option value="L2">Layer 2 (Actual)</option>
               <option value="combined">Combined</option>
-            </select>
+            </DropSelect>
           </div>
 
           {/* Sprint 038 refinement 4 — Booking Status (All/Final Loading) */}
           <div>
             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Booking Status</p>
-            <select value={bookingStatus} onChange={e => setBookingStatus(e.target.value)} className={rsc}>
+            <DropSelect value={bookingStatus} onChange={e => setBookingStatus(e.target.value)} className={rsc}>
               <option value="all">All</option>
               {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </DropSelect>
           </div>
 
           <div>

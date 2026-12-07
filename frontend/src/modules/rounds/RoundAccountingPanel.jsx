@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -102,7 +103,7 @@ export default function RoundAccountingPanel({ round }) {
           </div>
           {!closed && (
             <div className="grid grid-cols-3 gap-3 mb-3" style={{ maxWidth: 560 }}>
-              <div><label className={LABEL}>Basis</label><select className={INPUT} value={f.mode} onChange={e => set({ mode: e.target.value })}><option>Accrual</option><option>Cash</option></select></div>
+              <div><label className={LABEL}>Basis</label><DropSelect className={INPUT} value={f.mode} onChange={e => set({ mode: e.target.value })}><option>Accrual</option><option>Cash</option></DropSelect></div>
               <div><label className={LABEL}>Carry forward ({CUR})</label><input className={INPUT} value={f.carry} onChange={e => set({ carry: e.target.value })} placeholder="0" disabled={!can('rounds', 'carryForward')} /></div>
             </div>
           )}
@@ -165,7 +166,7 @@ export default function RoundAccountingPanel({ round }) {
         <div className="flex flex-col gap-3">
           <p style={{ fontSize: 12 }}>Closing locks the Round, shares the profit between the vessel&apos;s partners and posts the closing entry.{carryMinor > 0 ? ` ${formatMoney(carryMinor, CUR)} will be held back as JV reserve.` : ''}</p>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={LABEL}>Basis</label><select className={INPUT} value={f.mode} onChange={e => set({ mode: e.target.value })}><option>Accrual</option><option>Cash</option></select></div>
+            <div><label className={LABEL}>Basis</label><DropSelect className={INPUT} value={f.mode} onChange={e => set({ mode: e.target.value })}><option>Accrual</option><option>Cash</option></DropSelect></div>
             <div><label className={LABEL}>Carry forward ({CUR})</label><input className={INPUT} value={f.carry} onChange={e => set({ carry: e.target.value })} disabled={!can('rounds', 'carryForward')} /></div>
           </div>
           {hasPdaBlocker && (

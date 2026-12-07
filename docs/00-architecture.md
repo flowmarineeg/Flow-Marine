@@ -113,3 +113,6 @@ Vessel ─ VesselPartner ─ Partner      │
                                                                 │
                                    Agent SOA / netting / handling · Round close → PartnerSettlement → transfers / JV reserve
 ```
+
+## Drop-down menu (2026-12-07)
+Every native `<select>` in the frontend (140 in 46 files) is now `components/ui/DropSelect.jsx`, a custom menu with the same props and `<option>` / `<optgroup>` children, so react-hook-form `register()`, controlled `value` and `onChange(e)` code did not change. The real `<select>` stays in the page, hidden, as the source of truth (value + options read from it; a pick sets its value and fires a real `change` event; `el.value = x` from a form library is caught). The menu is a portal (not clipped by cards / tables / modals), flips up near the bottom, has keyboard support, a filter box above 10 options, and layout classes (`w-*`, `flex-1`, margins) go to the wrapper. New code: use `DropSelect` (or `SearchSelect` for server-searched lists), never a bare `<select>`. Not browser-checked.

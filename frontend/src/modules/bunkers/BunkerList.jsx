@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -81,11 +82,11 @@ export default function BunkerList() {
         <div className="flex-1 min-w-[200px]">
           <SearchBar value={search} onChange={setSearch} placeholder="Search category or item, e.g. VLSFO…" />
         </div>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className={sc}>
+        <DropSelect value={status} onChange={(e) => setStatus(e.target.value)} className={sc}>
           <option value="">All statuses</option>
           <option value="Active">Active</option>
           <option value="Inactive">Inactive</option>
-        </select>
+        </DropSelect>
         {rows.length > 0 && (
           <button type="button" className={link}
             onClick={() => setClosed(allClosed ? {} : Object.fromEntries(rows.map((c) => [c._id, true])))}>

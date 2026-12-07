@@ -58,7 +58,7 @@ export default function VoyageDetail({ voyageId }) {
   const summary  = summaryQ.data;
   // Opened from a vessel's page (`?from=<vesselId>`): go back there, else to the vessel list.
   const from = searchParams.get('from');
-  const back = () => router.push(backTarget(from && /^[a-f0-9]{24}$/i.test(from) ? `/voyages/vessel/${from}` : '/voyages'));
+  const back = () => router.push(backTarget(from && /^[a-f0-9]{24}$/i.test(from) ? `/operations/${from}?view=voyages` : '/operations'));
 
   if (voyageQ.isLoading) return <LoadingSpinner fullPage />;
   if (voyageQ.isError || !voyage) {

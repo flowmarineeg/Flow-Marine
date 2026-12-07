@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import ExpenseV2Actions, { ExpenseKindBadge } from './ExpenseV2Actions';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -111,10 +112,10 @@ export default function ExpenseList() {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2.5 mb-4">
-        <select value={expenseTypeId} onChange={e => { setExpenseTypeId(e.target.value); setPage(1); }} className={sc}>
+        <DropSelect value={expenseTypeId} onChange={e => { setExpenseTypeId(e.target.value); setPage(1); }} className={sc}>
           <option value="">All Types</option>
           {expenseTypes.map(et => <option key={et._id} value={et._id}>{et.name}</option>)}
-        </select>
+        </DropSelect>
         <input
           value={currency} onChange={e => { setCurrency(e.target.value.toUpperCase()); setPage(1); }}
           placeholder="Currency (USD…)"

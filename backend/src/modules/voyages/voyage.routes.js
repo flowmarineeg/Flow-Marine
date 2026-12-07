@@ -14,8 +14,9 @@ router.use(auth);
 router.get('/round-ports/:roundId', rbac('voyages'), ctrl.getRoundRoutePorts);
 
 // Vessel-first pages — BEFORE /:id
-router.get('/vessel-overview',            rbac('voyages'), ctrl.vesselOverview);
-router.get('/vessel-overview/:vesselId',  rbac('voyages'), ctrl.vesselOverviewDetail);
+const opsRead = rbac.anyRead(['voyages', 'rounds', 'tracking']); // Operations hub: any of its tabs
+router.get('/vessel-overview',            opsRead, ctrl.vesselOverview);
+router.get('/vessel-overview/:vesselId',  opsRead, ctrl.vesselOverviewDetail);
 
 router.get('/',       rbac('voyages'), ctrl.list);
 router.get('/:id/summary', rbac('voyages'), ctrl.summary);

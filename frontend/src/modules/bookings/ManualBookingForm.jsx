@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useForm, useFieldArray }        from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -271,7 +272,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
       <SectionCard title="Agent">
         <div>
           <FieldLabel required>Agent (sheet: Customer)</FieldLabel>
-          <select
+          <DropSelect
             {...register('agentId', { required: 'Agent is required' })}
             disabled={isLocked}
             className={`${ic(errors.agentId)} cursor-pointer`}
@@ -282,38 +283,38 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
                 {a.agentCode ? `${a.agentCode} — ` : ''}{a.agentName}
               </option>
             ))}
-          </select>
+          </DropSelect>
           {errors.agentId && <p className={ec}>{errors.agentId.message}</p>}
         </div>
 
         {!isEditing && !isPartnerUser && (
           <div className="mt-4">
             <FieldLabel>Confirm / Prospect</FieldLabel>
-            <select {...register('status')} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('status')} className={`${ic(false)} cursor-pointer`}>
               <option value="Confirmed">Confirmed</option>
               <option value="Pending">Prospect (Pending)</option>
-            </select>
+            </DropSelect>
           </div>
         )}
 
         {!isPartnerUser && (
           <div className="mt-4">
             <FieldLabel>Partner (booking given to us by)</FieldLabel>
-            <select {...register('partnerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('partnerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
               <option value="">No partner</option>
               {partners.map(p => <option key={p._id} value={p._id}>{p.code} — {p.name}</option>)}
-            </select>
+            </DropSelect>
           </div>
         )}
         {!isPartnerUser && (
           <div className="mt-4">
             <FieldLabel>Customer (optional)</FieldLabel>
-            <select {...register('customerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
+            <DropSelect {...register('customerId')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
               <option value="">No customer selected</option>
               {customers.map(c => (
                 <option key={c._id} value={c._id}>{c.customerCode} — {c.customerName} ({c.customerType})</option>
               ))}
-            </select>
+            </DropSelect>
           </div>
         )}
       </SectionCard>
@@ -345,9 +346,9 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
               </div>
               <div>
                 <FieldLabel required>Type (Dry/DG)</FieldLabel>
-                <select {...register('sheet.type')} disabled={isLocked} className={`${ic(sheetErrors.type)} cursor-pointer text-[12px]`}>
+                <DropSelect {...register('sheet.type')} disabled={isLocked} className={`${ic(sheetErrors.type)} cursor-pointer text-[12px]`}>
                   {SHEET_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-                </select>
+                </DropSelect>
                 {sheetErrors.type && <p className={ec}>{sheetErrors.type}</p>}
               </div>
               <div>
@@ -403,7 +404,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
             return (
               <div key={field.id} className="grid sm:grid-cols-[1.8fr_0.6fr_0.8fr_0.5fr_1fr_1fr_0.8fr_auto] gap-2 items-center bg-white border border-gray-100 rounded-xl px-3 py-3">
                 {/* Container Type */}
-                <select
+                <DropSelect
                   {...register(`cargoRows.${index}.containerTypeId`, { validate: (v) => !rowsOn() || !!v || 'Required' })}
                   disabled={isLocked}
                   className={`${ic(errors.cargoRows?.[index]?.containerTypeId)} cursor-pointer text-[12px]`}
@@ -412,7 +413,7 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
                   {containerTypes.map(ct => (
                     <option key={ct._id} value={ct._id}>{ct.code} — {ct.size}</option>
                   ))}
-                </select>
+                </DropSelect>
 
                 {/* Quantity */}
                 <input
@@ -534,9 +535,9 @@ export default function ManualBookingForm({ item, onSuccess, onCancel, presets =
       {isEditing && !isPartnerUser && (
         <div>
           <FieldLabel>Status</FieldLabel>
-          <select {...register('status')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
+          <DropSelect {...register('status')} disabled={isLocked} className={`${ic(false)} cursor-pointer`}>
             {BOOKING_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </DropSelect>
         </div>
       )}
 

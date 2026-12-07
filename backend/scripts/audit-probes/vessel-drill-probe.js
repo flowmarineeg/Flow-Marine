@@ -47,10 +47,10 @@ class Client {
   console.log(`Vessel drill probe on database "${db.databaseName}" (${BASE})`);
 
   // ── what the DB says should be listed (independent of the service code) ──
-  const rounds = await db.collection('rounds').find({ status: { $in: OPEN_ROUND } }).project({ vesselId: 1, status: 1 }).toArray();
+  const rounds = (await db.collection('rounds').find({ status: { $in: OPEN_ROUND } }).project({ vesselId: 1, status: 1, closeStatus: 1 }).toArray()).filter((r) => r.closeStatus !== 'Closed');
   const voyages = await db.collection('voyages').find({ roundId: { $in: rounds.map((r) => r._id) }, status: { $in: OPEN_VOYAGE } }).project({ roundId: 1, status: 1 }).toArray();
   const roundHasVoyage = new Set(voyages.map((v) => String(v.roundId)));
-  const expectVessels = new Set(rounds.filter((r) => roundHasVoyage.has(String(r._id))).map((r) => String(r.vesselId)));
+  const expectVessels = new Set(rounds.map((r) => String(r.vesselId))); // 2026-12-07 hub rule: a current round is enough, even with no open voyage
   const allVessels = await db.collection('vessels').find({}).project({ vesselCode: 1, vesselName: 1, capacity: 1 }).toArray();
   note(`${allVessels.length} vessels, ${rounds.length} open rounds, ${voyages.length} open voyages, ${expectVessels.size} vessels expected in the list`);
 
@@ -60,12 +60,12 @@ class Client {
   check('returns 200 (route is not shadowed by /:id)', l1.status === 200, `${l1.status} ${l1.message}`);
   const rows = l1.data || [];
   check('paginated shape {data, pagination.total/page/limit}', Array.isArray(rows) && l1.body?.pagination?.total === rows.length && l1.body.pagination.page === 1, JSON.stringify(l1.body?.pagination));
-  check('lists exactly the vessels that have an open round with an open voyage', same([...new Set(rows.map((r) => String(r.vesselId)))].sort(), [...expectVessels].sort()), `got ${rows.length}, expected ${expectVessels.size}`);
+  check('lists exactly the vessels that have a current (Planned / Active) round', same([...new Set(rows.map((r) => String(r.vesselId)))].sort(), [...expectVessels].sort()), `got ${rows.length}, expected ${expectVessels.size}`);
   const excluded = allVessels.filter((v) => !expectVessels.has(String(v._id)));
   check('vessels with no open round/voyage are not listed', excluded.every((v) => !rows.some((r) => String(r.vesselId) === String(v._id))));
   check('rows are sorted by vessel name', same(rows.map((r) => r.vesselName), [...rows.map((r) => r.vesselName)].sort((a, b) => a.localeCompare(b))) || rows.length < 2, rows.map((r) => r.vesselName).join(','));
-  check('every row has vessel, primary round, next voyage, capacity, booked TEU, peak %', rows.every((r) => r.vesselName && r.vesselCode && r.primaryRound?.roundNumber && r.nextVoyage?.label && 'capacity' in r && typeof r.bookedTEU === 'number' && 'peakUtilisationPct' in r && r.openVoyages >= 1));
-  check('"+N more" counts match the lists', rows.every((r) => r.extraRounds === r.rounds.length - 1 && r.extraVoyages === r.openVoyages - 1));
+  check('every row has vessel, primary round, next voyage, capacity, booked TEU, peak %', rows.every((r) => r.vesselName && r.vesselCode && r.primaryRound?.roundNumber && (r.openVoyages === 0 || r.nextVoyage?.label) && 'capacity' in r && typeof r.bookedTEU === 'number' && 'peakUtilisationPct' in r));
+  check('"+N more" counts match the lists', rows.every((r) => r.extraRounds === r.rounds.length - 1 && r.extraVoyages === Math.max(0, r.openVoyages - 1)));
   check('Active round is the primary one when the vessel has one', rows.every((r) => !r.rounds.some((x) => x.status === 'Active') || r.primaryRound.status === 'Active'));
   check('no money fields (revenue / freight) in the payload', !/revenue|freight|invoice/i.test(JSON.stringify(l1.data)));
 
@@ -124,7 +124,7 @@ class Client {
     else {
       if (String(dd.vessel._id) !== String(r.vesselId)) errs.push('vessel id');
       if (!dd.rounds.every((b) => OPEN_ROUND.includes(b.round.status))) errs.push('a closed round is listed');
-      if (!dd.rounds.every((b) => b.voyages.length > 0 && b.voyages.every((v) => OPEN_VOYAGE.includes(v.status)))) errs.push('a closed voyage is listed or a round is empty');
+      if (!dd.rounds.every((b) => b.voyages.every((v) => OPEN_VOYAGE.includes(v.status)))) errs.push('a closed voyage is listed or a round is empty');
       if (!same(dd.rounds.map((b) => String(b.round._id)), r.rounds.map((x) => String(x.roundId)))) errs.push('rounds differ from level 1');
       if (dd.totals.bookedTEU !== r.bookedTEU || dd.totals.peakUtilisationPct !== r.peakUtilisationPct || dd.totals.openVoyages !== r.openVoyages) errs.push('totals differ from level 1');
       for (const b of dd.rounds) {

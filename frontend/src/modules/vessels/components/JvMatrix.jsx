@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useQuery } from '@tanstack/react-query';
 import { partnersService } from '@/services/partners.service';
 
@@ -39,10 +40,10 @@ export default function JvMatrix({ rows, onChange, disabled = false }) {
         <div key={i} className="grid grid-cols-[1fr_130px_auto] gap-3 items-end">
           <div>
             <label className={lc}>Partner <span className="text-red-400">*</span></label>
-            <select disabled={disabled} value={r.partnerId} onChange={(e) => set(i, { partnerId: e.target.value })} className={`${ic} cursor-pointer`}>
+            <DropSelect disabled={disabled} value={r.partnerId} onChange={(e) => set(i, { partnerId: e.target.value })} className={`${ic} cursor-pointer`}>
               <option value="">Select partner…</option>
               {partners.map((p) => <option key={p._id} value={p._id}>{p.code} — {p.name}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <label className={lc}>Share % <span className="text-red-400">*</span></label>

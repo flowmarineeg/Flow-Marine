@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useEffect, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -346,13 +347,13 @@ export default function VesselForm({ id = null }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={lc}>Ownership Type <span className="text-red-400">*</span></label>
-              <select
+              <DropSelect
                 {...register('ownershipType', { required: 'Ownership type is required' })}
                 className={`${ic(errors.ownershipType)} cursor-pointer`}
               >
                 <option value="">Select type…</option>
                 {OWNERSHIP_TYPES.map(o => <option key={o} value={o}>{o}</option>)}
-              </select>
+              </DropSelect>
               {errors.ownershipType && <p className={ec}>{errors.ownershipType.message}</p>}
             </div>
 
@@ -418,9 +419,9 @@ export default function VesselForm({ id = null }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className={lc}>Status</label>
-              <select {...register('status')} className={`${ic(false)} cursor-pointer`}>
+              <DropSelect {...register('status')} className={`${ic(false)} cursor-pointer`}>
                 {VESSEL_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
+              </DropSelect>
             </div>
             <div>
               <label className={lc}>Notes</label>

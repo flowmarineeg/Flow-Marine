@@ -5,8 +5,8 @@ const { success, created, error, paginate } = require('../../utils/responseHelpe
 
 const list = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, search = '', status = '', serviceId = '', lifecycle = '' } = req.query;
-    const { data, total } = await roundService.list({ page, limit, search, status, serviceId, lifecycle });
+    const { page = 1, limit = 20, search = '', status = '', serviceId = '', lifecycle = '', vesselId = '' } = req.query;
+    const { data, total } = await roundService.list({ page, limit, search, status, serviceId, lifecycle, vesselId });
     return success(res, data, 'Rounds retrieved', 200, paginate(total, page, limit));
   } catch (err) { next(err); }
 };

@@ -1,7 +1,7 @@
 'use strict';
 
 // DB side of the estimate (Layer 1) Excel import. Rules are pure: estimateImport.logic.js.
-// Scope = one Round for the whole file; the agent of each row is its Customer; the voyage of each row is found by the
+// Scope = one Round and ONE AGENT chosen on the screen for the whole file (2026-12-07); the sheet's Customer column is matched to the Customer master data (customerId); the voyage of each row is found by the
 // server from the row's own POL/POD (voyageMatch). Save never trusts the preview echo: it analyses the raw rows again (FL-02).
 
 const mongoose = require('mongoose');
@@ -9,6 +9,7 @@ const ManualBooking = require('./manualBooking.model');
 const ContainerType = require('../containerTypes/containerType.model');
 const Port          = require('../locations/port.model');
 const Agent         = require('../agents/agent.model');
+const Customer      = require('../customers/customer.model');
 const { nextNumberBatch } = require('../../utils/autoNumber');
 const { invalidateRoundCache } = require('../capacity/capacity.service');
 const { loadBookableRound, loadRoundVoyages, match, describe } = require('./bookingVoyage.service');
@@ -36,20 +37,24 @@ const voyageView = (c) => (c ? {
 } : null);
 
 /** Every row analysed from its raw fields. Used by preview AND save. */
-const analyse = async ({ matrix, rows, roundId, scope = null }) => {
+const analyse = async ({ matrix, rows, roundId, agentId, scope = null }) => {
   const parsed = rowsOf({ matrix, rows });
   if (!parsed.length) throw { status: 400, message: 'The file has no data rows' };
   if (!roundId) throw { status: 400, message: 'Round is required' };
+  if (!agentId || !mongoose.isValidObjectId(String(agentId))) throw { status: 400, message: 'Agent is required' };
+  const agent = await Agent.findById(agentId).select('agentName agentCode status').lean();
+  if (!agent) throw { status: 404, message: 'Agent not found' };
+  if (agent.status && agent.status !== 'Active') throw { status: 400, message: 'The selected agent is not Active' };
   const round = await loadBookableRound(roundId);
   const voyages = await loadRoundVoyages(roundId);
   if (!voyages.length) throw { status: 404, message: 'No voyages found in this Round' };
 
-  const [agents, ports, cts] = await Promise.all([
-    Agent.find({}).select('agentName agentCode status').lean(),
+  const [customers, ports, cts] = await Promise.all([
+    Customer.find({}).select('customerName customerCode status').lean(),
     Port.find({}).select('name code').lean(),
     ContainerType.find({}).sort({ code: 1 }).lean(),
   ]);
-  const agentIndex = L.buildAgentIndex(agents);
+  const customerIndex = L.buildCustomerIndex(customers);
   const portMap = {};
   ports.forEach((p) => {
     if (p.name) portMap[p.name.trim().toUpperCase()] = p;
@@ -62,8 +67,9 @@ const analyse = async ({ matrix, rows, roundId, scope = null }) => {
     const warnings = [];
     const status = scope ? 'Pending' : (L.mapStatus(row.status) || 'Pending'); // partner users always create Pending
 
-    const ag = row.customer ? L.resolveAgent(row.customer, agentIndex) : null;
-    if (ag && ag.error && !errors.includes(ag.error)) errors.push(ag.error);
+    const cu = row.customer ? L.resolveCustomer(row.customer, customerIndex) : {};
+    if (cu.error) errors.push(cu.error);
+    if (cu.warning) warnings.push(cu.warning);
 
     const pol = L.resolvePort(row.pol, portMap);
     const pod = L.resolvePort(row.pod, portMap);
@@ -103,7 +109,8 @@ const analyse = async ({ matrix, rows, roundId, scope = null }) => {
       _cargo: cargo,
       _teu: cargo.reduce((a, c) => a + c.teu, 0),
       _remarks: t.note,
-      _resolvedAgent: ag && ag.agent ? { _id: String(ag.agent._id), agentName: ag.agent.agentName } : null,
+      _resolvedAgent: { _id: String(agent._id), agentName: agent.agentName },
+      _resolvedCustomer: cu.customer ? { _id: String(cu.customer._id), customerName: cu.customer.customerName } : null,
       _resolvedPol: pol.port ? { _id: String(pol.port._id), name: pol.port.name, code: pol.port.code } : null,
       _resolvedPod: pod.port ? { _id: String(pod.port._id), name: pod.port.name, code: pod.port.code } : null,
       _resolvedVoyage: res.voyage ? voyageView(res.voyage) : null,
@@ -113,7 +120,7 @@ const analyse = async ({ matrix, rows, roundId, scope = null }) => {
       _rowStatus: rowStatus,
     };
   });
-  return { rows: out, round };
+  return { rows: out, round, agent };
 };
 
 // ── Preview ───────────────────────────────────────────────────────────────────
@@ -123,8 +130,8 @@ const preview = async (args) => {
 };
 
 // ── Save ──────────────────────────────────────────────────────────────────────
-const save = async ({ matrix, rows, roundId, createdBy, partnerId = null, scope = null }) => {
-  const { rows: analysed } = await analyse({ matrix, rows, roundId, scope });
+const save = async ({ matrix, rows, roundId, agentId, createdBy, partnerId = null, scope = null }) => {
+  const { rows: analysed } = await analyse({ matrix, rows, roundId, agentId, scope });
   const saveable = analysed.filter((r) => r._rowStatus === 'valid');
   if (!saveable.length) throw { status: 400, message: 'No valid rows to save' };
   const failed = analysed.filter((r) => r._rowStatus !== 'valid')
@@ -147,13 +154,14 @@ const save = async ({ matrix, rows, roundId, createdBy, partnerId = null, scope 
       bookingNumber: numbers[i],
       voyageId: r._resolvedVoyage._id,
       agentId: r._resolvedAgent._id,
+      customerId: r._resolvedCustomer ? r._resolvedCustomer._id : null,
       polId: r._resolvedPol._id, podId: r._resolvedPod._id,
       polLegKey: r._resolvedVoyage.polLegKey, podLegKey: r._resolvedVoyage.podLegKey,
       partnerId: labelPartner, source,
       kind: 'Estimate',
       cargoRows: t.computed,
       totalFreight: t.totalFreight, totalTEU: t.totalTEU, totalUnits: t.totalUnits,
-      remarks: r._remarks || null,
+      remarks: [r._remarks, !r._resolvedCustomer && r.customer ? `Customer (sheet): ${r.customer}` : null].filter(Boolean).join(' · ') || null,
       status: r._status,
       createdBy, updatedBy: createdBy,
     };
@@ -182,6 +190,7 @@ const template = async ({ roundId = null } = {}) => {
   const { getLookups } = require('./bookingLookups.service');
   const { buildEstimateTemplate } = require('./estimateTemplate');
   const lk = await getLookups({ roundId: roundId || undefined, partnerScope: true }); // no partner list needed
+  const customers = await Customer.find({ status: 'Active' }).select('customerName customerCode').sort({ customerName: 1 }).lean();
   let title = '';
   if (roundId) {
     const Round = require('../rounds/round.model');
@@ -189,7 +198,7 @@ const template = async ({ roundId = null } = {}) => {
     if (!r) throw { status: 404, message: 'Round not found' };
     title = [r.roundNumber, r.roundName].filter(Boolean).join(' - ');
   }
-  const buffer = await buildEstimateTemplate({ agents: lk.agents, ports: lk.ports, containerTypes: lk.containerTypes, title });
+  const buffer = await buildEstimateTemplate({ customers, agents: lk.agents, ports: lk.ports, containerTypes: lk.containerTypes, title });
   return { buffer, title };
 };
 

@@ -10,6 +10,7 @@ const { buildEstimateTemplate, COLUMNS } = require('../src/modules/bookings/esti
 const L = require('../src/modules/bookings/estimateImport.logic');
 
 const AGENTS = [{ agentCode: 'SAG', agentName: 'SAG Shipping' }, { agentCode: 'EMK', agentName: 'Emkay Lines' }];
+const CUSTOMERS = AGENTS.map((a) => ({ customerCode: a.agentCode, customerName: a.agentName })); // the Customer column lists master-data customers (2026-12-07)
 const PORTS = [{ code: 'INNSA', name: 'Nhava Sheva' }, { code: 'SAJED', name: 'Jeddah' }];
 const CTS = [{ code: '20DRY', size: '20ft', type: 'Dry' }, { code: '40DRY', size: '40ft', type: 'Dry' }, { code: '20RF', size: '20ft', type: 'Reefer' }];
 
@@ -34,7 +35,7 @@ const toMatrix = async (buffer, fill) => {
 };
 
 test('template: same 22 columns and two header rows as the example sheet; the import finds every column', async () => {
-  const buf = await buildEstimateTemplate({ agents: AGENTS, ports: PORTS, containerTypes: CTS, title: 'R000001 - Test' });
+  const buf = await buildEstimateTemplate({ customers: CUSTOMERS, agents: AGENTS, ports: PORTS, containerTypes: CTS, title: 'R000001 - Test' });
   const { matrix, wb } = await toMatrix(buf);
   assert.equal(COLUMNS.length, 22);
   const { dataStart, cols } = L.findLayout(matrix);
@@ -46,7 +47,7 @@ test('template: same 22 columns and two header rows as the example sheet; the im
 });
 
 test('template lists: agents, the round ports, only Dry / Open Top 20ft-40ft types; drop-downs on status and type', async () => {
-  const buf = await buildEstimateTemplate({ agents: AGENTS, ports: PORTS, containerTypes: CTS });
+  const buf = await buildEstimateTemplate({ customers: CUSTOMERS, agents: AGENTS, ports: PORTS, containerTypes: CTS });
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
   const ls = wb.getWorksheet('Lists');
@@ -61,7 +62,7 @@ test('template lists: agents, the round ports, only Dry / Open Top 20ft-40ft typ
 });
 
 test('template without a round: no port list, a hint instead', async () => {
-  const buf = await buildEstimateTemplate({ agents: AGENTS, containerTypes: CTS });
+  const buf = await buildEstimateTemplate({ customers: CUSTOMERS, agents: AGENTS, containerTypes: CTS });
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
   assert.match(String(wb.getWorksheet('Lists').getCell('E2').value), /Choose a round/);
@@ -69,7 +70,7 @@ test('template without a round: no port list, a hint instead', async () => {
 });
 
 test('a filled template row is imported: PROJECTED = Pending, TEU by size, tonnage split', async () => {
-  const buf = await buildEstimateTemplate({ agents: AGENTS, ports: PORTS, containerTypes: CTS });
+  const buf = await buildEstimateTemplate({ customers: CUSTOMERS, agents: AGENTS, ports: PORTS, containerTypes: CTS });
   const { matrix } = await toMatrix(buf, (ws) => {
     const r = ws.getRow(4);
     [[6, 'SAG Shipping'], [7, 'PROJECTED'], [8, 'Rice'], [9, 'Normal'], [10, 'INNSA'], [11, 'SAJED'], [12, 3], [13, 2], [17, 70]].forEach(([c, v]) => { r.getCell(c).value = v; });

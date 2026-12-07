@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -84,12 +85,12 @@ export default function ServiceForm({ item, onSuccess, onCancel }) {
         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
           Default Vessel
         </label>
-        <select {...register('defaultVesselId')} className="input-base">
+        <DropSelect {...register('defaultVesselId')} className="input-base">
           <option value="">No default vessel</option>
           {vessels.map(v => (
             <option key={v._id} value={v._id}>{v.vesselCode} — {v.vesselName}</option>
           ))}
-        </select>
+        </DropSelect>
       </div>
 
       {/* Description */}
@@ -110,9 +111,9 @@ export default function ServiceForm({ item, onSuccess, onCancel }) {
         <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
           Status
         </label>
-        <select {...register('status')} className="input-base">
+        <DropSelect {...register('status')} className="input-base">
           {SERVICE_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </DropSelect>
       </div>
 
       {/* Actions */}

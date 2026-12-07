@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -128,15 +129,15 @@ export default function InvoiceV2Panel({ invoice }) {
           <div className="grid grid-cols-2 gap-3">
             <div><label className={LABEL}>Date</label><input type="date" className={INPUT} value={form.date || new Date().toISOString().slice(0, 10)} onChange={e => set({ date: e.target.value })} /></div>
             <div><label className={LABEL}>Method</label>
-              <select className={INPUT} value={form.method || 'Bank Transfer'} onChange={e => set({ method: e.target.value })}>
+              <DropSelect className={INPUT} value={form.method || 'Bank Transfer'} onChange={e => set({ method: e.target.value })}>
                 {['Bank Transfer', 'Cash', 'Cheque', 'Other'].map(m => <option key={m}>{m}</option>)}
-              </select></div>
+              </DropSelect></div>
           </div>
           <div><label className={LABEL}>Received into</label>
-            <select className={INPUT} value={form.partnerId || ''} onChange={e => set({ partnerId: e.target.value })}>
+            <DropSelect className={INPUT} value={form.partnerId || ''} onChange={e => set({ partnerId: e.target.value })}>
               <option value="">Company bank</option>
               {partners.map(p => <option key={p._id} value={p._id}>Partner: {p.name}</option>)}
-            </select></div>
+            </DropSelect></div>
           <div><label className={LABEL}>Reference</label><input className={INPUT} value={form.reference || ''} onChange={e => set({ reference: e.target.value })} /></div>
         </div>
       </Modal>

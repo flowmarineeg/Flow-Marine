@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -87,11 +88,11 @@ export default function VesselPartnersPanel({ vesselId }) {
         <div className="flex flex-col gap-2">
           {rows.map((r, i) => (
             <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <select value={r.partnerId} onChange={e => setRow(i, { partnerId: e.target.value })}
+              <DropSelect value={r.partnerId} onChange={e => setRow(i, { partnerId: e.target.value })}
                 className="text-[13px] border border-gray-200 rounded-lg px-3 py-2 bg-white" style={{ flex: 1 }}>
                 <option value="">Select partner...</option>
                 {partners.map(p => <option key={p._id} value={p._id}>{p.name} ({p.code})</option>)}
-              </select>
+              </DropSelect>
               <input value={r.pct} onChange={e => setRow(i, { pct: e.target.value })} placeholder="%"
                 className="text-[13px] border border-gray-200 rounded-lg px-3 py-2" style={{ width: 90 }} />
               <button type="button" onClick={() => setRows(x => x.filter((_, k) => k !== i))} style={{ color: '#991B1B', fontSize: 12 }}>Remove</button>

@@ -8,6 +8,7 @@
  * list to Excel. The sheet is what the Discharge import reads back (Container Number, POL, POD …).
  */
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useState } from 'react';
 import { useQuery }            from '@tanstack/react-query';
 import toast                   from 'react-hot-toast';
@@ -92,31 +93,31 @@ function DischargeListBody({ onClose }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={lc}>Round <span className="text-red-400">*</span></label>
-            <select value={roundId} onChange={e => { setRoundId(e.target.value); setPolId(''); setPodId(''); }} className={sc}>
+            <DropSelect value={roundId} onChange={e => { setRoundId(e.target.value); setPolId(''); setPodId(''); }} className={sc}>
               <option value="">Select round…</option>
               {rounds.map(r => <option key={r._id} value={r._id}>{r.roundNumber} — {r.roundName || '(unnamed)'}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <label className={lc}>Agent</label>
-            <select value={agentId} onChange={e => setAgentId(e.target.value)} className={sc}>
+            <DropSelect value={agentId} onChange={e => setAgentId(e.target.value)} className={sc}>
               <option value="">All agents</option>
               {agents.map(a => <option key={a._id} value={a._id}>{a.agentCode ? `${a.agentCode} — ` : ''}{a.agentName}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <label className={lc}>POL <span className="text-red-400">*</span></label>
-            <select value={polId} onChange={e => setPolId(e.target.value)} disabled={!roundId} className={sc}>
+            <DropSelect value={polId} onChange={e => setPolId(e.target.value)} disabled={!roundId} className={sc}>
               <option value="">{roundId ? 'Select POL…' : 'Select a round first'}</option>
               {ports.map(p => <option key={p.portId} value={p.portId}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
-            </select>
+            </DropSelect>
           </div>
           <div>
             <label className={lc}>POD <span className="text-red-400">*</span></label>
-            <select value={podId} onChange={e => setPodId(e.target.value)} disabled={!roundId} className={sc}>
+            <DropSelect value={podId} onChange={e => setPodId(e.target.value)} disabled={!roundId} className={sc}>
               <option value="">{roundId ? 'Select POD…' : 'Select a round first'}</option>
               {ports.filter(p => p.portId !== polId).map(p => <option key={p.portId} value={p.portId}>{p.name}{p.code ? ` (${p.code})` : ''}</option>)}
-            </select>
+            </DropSelect>
           </div>
         </div>
 

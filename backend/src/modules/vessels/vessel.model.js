@@ -75,6 +75,9 @@ const vesselSchema = new mongoose.Schema(
 
     // Financials: default daily charter cost in USD minor units (cents)
     defaultDailyHireRateMinor: { type: Number, min: 0, validate: Number.isSafeInteger, default: null },
+    // Tracking (docs/tracking/tracking.md, 2026-12-07): price of the bunkers on board, USD cents per MT. Set on the
+    // vessel's Tracking tab; used for the waiting and terminal-delay costs.
+    bunkerPriceMinorPerMt: { type: Number, min: 0, validate: (v) => v == null || Number.isSafeInteger(v), default: null },
 
     status:                { type: String, enum: VESSEL_STATUS, default: 'Active' },
     notes:                 { type: String, trim: true, default: null },

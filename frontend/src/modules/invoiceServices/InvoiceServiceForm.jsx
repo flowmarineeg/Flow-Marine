@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -53,32 +54,32 @@ export default function InvoiceServiceForm({ item, onSuccess, onCancel }) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={lc}>Applicability <span className="text-red-400">*</span></label>
-          <select {...register('applicability', { required: true })} className="input-base">
+          <DropSelect {...register('applicability', { required: true })} className="input-base">
             {SERVICE_APPLICABILITY.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          </DropSelect>
         </div>
         <div>
           <label className={lc}>Is Taxable <span className="text-red-400">*</span></label>
-          <select {...register('isTaxable', { required: true })} className="input-base">
+          <DropSelect {...register('isTaxable', { required: true })} className="input-base">
             <option value="false">No</option>
             <option value="true">Yes</option>
-          </select>
+          </DropSelect>
         </div>
       </div>
       <div>
         <label className={lc}>Revenue Account <span className="text-red-400">*</span></label>
-        <select {...register('revenueAccountId', { required: 'Revenue account is required' })} className={`input-base ${errors.revenueAccountId ? 'input-error' : ''}`}>
+        <DropSelect {...register('revenueAccountId', { required: 'Revenue account is required' })} className={`input-base ${errors.revenueAccountId ? 'input-error' : ''}`}>
           <option value="">Select revenue account…</option>
           {revenueAccounts.map(a => <option key={a._id} value={a._id}>{a.code} — {a.name}</option>)}
-        </select>
+        </DropSelect>
         {errors.revenueAccountId && <p className="mt-1 text-xs text-red-500">{errors.revenueAccountId.message}</p>}
         <p className="mt-1 text-[11px] text-gray-400">Chart of accounts, revenue group 4. Prices are entered on the booking or invoice, not here.</p>
       </div>
       <div>
         <label className={lc}>Status</label>
-        <select {...register('status')} className="input-base">
+        <DropSelect {...register('status')} className="input-base">
           {SERVICE_STATUS.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </DropSelect>
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" onClick={onCancel} className="btn btn-secondary btn-md">Cancel</button>

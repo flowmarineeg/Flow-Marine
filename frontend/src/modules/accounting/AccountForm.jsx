@@ -1,5 +1,6 @@
 'use client';
 
+import DropSelect from '@/components/ui/DropSelect';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -44,20 +45,20 @@ export default function AccountForm({ item, headers, meta, defaultParentId = '',
       {!isEdit && (
         <div>
           <label className={lc}>Kind</label>
-          <select {...register('kind')} className="input-base">
+          <DropSelect {...register('kind')} className="input-base">
             <option value="posting">Posting account (takes entries)</option>
             <option value="header">Header / group (holds other accounts)</option>
-          </select>
+          </DropSelect>
         </div>
       )}
       {(
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={lc}>Parent (header) {!rootHeader && <span className="text-red-400">*</span>}</label>
-            <select {...register('parentId', { required: rootHeader ? false : 'Parent is required' })} className={`input-base ${errors.parentId ? 'input-error' : ''}`}>
+            <DropSelect {...register('parentId', { required: rootHeader ? false : 'Parent is required' })} className={`input-base ${errors.parentId ? 'input-error' : ''}`}>
               <option value="">{rootHeader ? '— none (top level) —' : 'Select header…'}</option>
               {headers.filter(h => !item || h._id !== item._id).map(h => <option key={h._id} value={h._id}>{h.code} — {h.name}</option>)}
-            </select>
+            </DropSelect>
             {errors.parentId && <p className="mt-1 text-xs text-red-500">{errors.parentId.message}</p>}
           </div>
           <div>
@@ -77,17 +78,17 @@ export default function AccountForm({ item, headers, meta, defaultParentId = '',
         {!isHeader && <>
         <div>
           <label className={lc}>Sub-ledger</label>
-          <select {...register('subledgerType')} className="input-base">{meta.subledgerTypes.map(t => <option key={t} value={t}>{t}</option>)}</select>
+          <DropSelect {...register('subledgerType')} className="input-base">{meta.subledgerTypes.map(t => <option key={t} value={t}>{t}</option>)}</DropSelect>
         </div>
         <div>
           <label className={lc}>Allocation level</label>
-          <select {...register('allocationLevel')} className="input-base">{meta.allocationLevels.map(t => <option key={t} value={t}>{t}</option>)}</select>
+          <DropSelect {...register('allocationLevel')} className="input-base">{meta.allocationLevels.map(t => <option key={t} value={t}>{t}</option>)}</DropSelect>
         </div>
         <div><label className={lc}>Default currency</label><input maxLength={3} {...register('defaultCurrency')} className="input-base uppercase" /></div>
         </>}
         <div>
           <label className={lc}>Active</label>
-          <select {...register('isActive')} className="input-base"><option value="true">Yes</option><option value="false">No</option></select>
+          <DropSelect {...register('isActive')} className="input-base"><option value="true">Yes</option><option value="false">No</option></DropSelect>
         </div>
       </div>
       {!isHeader && <div>

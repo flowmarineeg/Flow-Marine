@@ -42,7 +42,7 @@ export default function DashboardError({ error, reset }) {
         }}>
           Try again
         </button>
-        <button onClick={() => router.push('/rounds')} style={{
+        <button onClick={() => router.push('/operations')} style={{
           padding: '8px 18px', borderRadius: 8, border: '1px solid #E5E7EB',
           background: '#fff', color: '#374151', fontWeight: 600,
           fontSize: 13, cursor: 'pointer',

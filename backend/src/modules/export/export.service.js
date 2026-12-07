@@ -432,6 +432,7 @@ const fetchData = async (moduleName, filters = {}, selectedIds = []) => {
       const Round = require('../rounds/round.model');
       const q = { ...idFilter };
       if (filters.status) q.status = filters.status;
+      if (filters.vesselId && require('mongoose').isValidObjectId(String(filters.vesselId))) q.vesselId = filters.vesselId; // the vessel page's Rounds tab (2026-12-07)
       const dr = dateRange(filters.dateFrom, filters.dateTo);
       if (dr) q.startDate = dr;
       const rows = await Round.find(await withSide('rounds', q))
@@ -458,6 +459,10 @@ const fetchData = async (moduleName, filters = {}, selectedIds = []) => {
       const q = { ...idFilter };
       if (filters.status)    q.status    = filters.status;
       if (filters.serviceId) q.serviceId = filters.serviceId;
+      if (filters.vesselId && require('mongoose').isValidObjectId(String(filters.vesselId))) { // the vessel page's Voyages tab (2026-12-07)
+        const ids = await require('../rounds/round.model').find({ vesselId: filters.vesselId }).distinct('_id');
+        q.roundId = { $in: ids };
+      }
       const rows = await Voyage.find(await withSide('voyages', q))
         .populate('roundId',   'roundNumber roundName')
         .populate('serviceId', 'serviceCode')
